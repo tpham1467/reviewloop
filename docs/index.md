@@ -31,6 +31,17 @@ open threads when you ask.
 `/reviewloop recheck` later decides per thread `fixed`, `not_fixed`, `valid_rebuttal` or `no_response`, replies, and
 resolves the fixed ones. State lives in hidden markers in the comments; there is no database.
 
+## Roadmap
+
+Planned, not available yet:
+
+- **Milestone 1.5:** Bitbucket Cloud and Bitbucket Data Center + Jenkins out of preview; full Codex and Cursor
+  adapters held to the same tool restrictions as Claude Code.
+- **Milestone 2:** an optional self-hosted server with a webhook receiver, a database and a dashboard; bubblewrap
+  isolation for agents run by the server.
+- **Later milestones:** more Git providers (Azure DevOps, Gitea / Forgejo, Gerrit), learning from findings a team
+  ignores, reports, SBOM and CVE review, configuration shared across repositories, and a parallel multi-reviewer mode.
+
 ## More
 
 - [Configuration](configuration.md)
