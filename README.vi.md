@@ -32,6 +32,11 @@
   <a href="CONTRIBUTING.md">Đóng góp</a>
 </p>
 
+<p align="center">
+  <img alt="reviewloop đăng một finding vào dòng 6-7 của một pull request thật, kèm gợi ý sửa commit được bằng một cú nhấp" src="docs/assets/demo-findings.webp" width="860"><br>
+  <sub>Một lần chạy thật trên pull request thử nghiệm: finding nằm đúng dòng, kèm gợi ý sửa commit được.</sub>
+</p>
+
 ---
 
 > Tài liệu chi tiết trong `docs/` hiện chỉ có bằng tiếng Anh.
