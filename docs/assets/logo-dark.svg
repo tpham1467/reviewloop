@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="64" viewBox="0 0 300 64" role="img" aria-labelledby="title">
+  <title id="title">reviewloop</title>
+  <style>
+    .mark { stroke: #60A5FA; }
+    .head { fill: #60A5FA; }
+    .check { stroke: #E2E8F0; }
+    .word { fill: #E2E8F0; }
+    .word tspan { fill: #60A5FA; }
+  </style>
+  <g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path class="mark" d="M47.56 16.44 A22 22 0 1 1 16.44 16.44"/>
+    <polyline class="check" points="22,33 29,40 42,26"/>
+  </g>
+  <path class="head" d="M21.2 11.7 L19.4 22.4 L10.5 13.5 Z"/>
+  <text class="word" x="66" y="44" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="34" font-weight="700" letter-spacing="-0.5">review<tspan>loop</tspan></text>
+</svg>
