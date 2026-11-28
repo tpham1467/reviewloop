@@ -28,6 +28,7 @@
   <a href="#bắt-đầu-nhanh">Bắt đầu nhanh</a> ·
   <a href="docs/configuration.md">Cấu hình</a> ·
   <a href="docs/security.md">Bảo mật</a> ·
+  <a href="#so-sánh-với-các-công-cụ-khác">So sánh</a> ·
   <a href="CONTRIBUTING.md">Đóng góp</a>
 </p>
 
@@ -222,6 +223,38 @@ workflow:
 Component GitLab chạy được trên GitLab.com và GitLab self-managed. Trên mọi nền tảng, pull request từ fork không được
 review khi mở; người có quyền ghi bắt đầu review bằng lệnh `review`.
 
+## So sánh với các công cụ khác
+
+Tóm tắt ngắn, cập nhật đến 2026-11. Mỗi ô về sản phẩm khác đều có nguồn, kèm ghi chú và lưu ý cho từng công cụ, trong
+[Nguồn và chi tiết](docs/comparison.md) (tiếng Anh). "Chưa rõ" nghĩa là tài liệu công khai của nhà cung cấp chưa trả lời
+câu hỏi đó; "Không được liệt kê" nghĩa là nền tảng không có trong danh sách hỗ trợ của nhà cung cấp. Nếu thông tin
+nào đã lỗi thời, hãy [mở issue](https://github.com/tpham1467/reviewloop/issues/new).
+
+| | reviewloop | CodeRabbit | GitHub Copilot code review | Qodo (trước là Qodo Merge) | PR-Agent | Greptile | Sourcery | Claude Code GitHub Actions |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Mã nguồn mở | Có, AGPL-3.0 | Không | Không | Không | Có, MIT | Không | Không | Phần action: MIT |
+| Chạy ở đâu | CI của bạn | SaaS; tự host với gói Enterprise | GitHub | SaaS; on-premises với gói Enterprise | CI, CLI hoặc server của bạn | SaaS; tự host với gói Enterprise | SaaS; tự host với gói Enterprise | Runner GitHub Actions của bạn |
+| Nhà cung cấp giữ token repo | Không | Có (SaaS) | — | Có (SaaS) | Không | Có (SaaS) | Có | Tùy chọn (Claude GitHub App) |
+| Dùng model hoặc key của bạn | Có | Chỉ khi tự host | Không | Chỉ gói Enterprise | Có, qua LiteLLM | Chỉ khi tự host | Chỉ gói Enterprise | Có (Claude) |
+| GitLab | Có | Có | Không được liệt kê | Có | Có | Có | Có | Beta |
+| Bitbucket Cloud / Data Center | Xem trước / Xem trước | Có / Có | Không được liệt kê | Có / Có | Có / Có | Có / Enterprise | Không được liệt kê | — |
+| Gợi ý sửa một cú nhấp | GitHub, GitLab | Có | Có | GitHub, GitLab | Có, phải bật | Có | GitHub | Chưa rõ |
+| Kiểm tra lại và resolve thread đã sửa | Có, theo lệnh | Sau khi push | Chưa rõ | Khi có commit mới | Theo dõi finding đã xử lý | Sau khi push | Sau khi push | Chưa rõ |
+| Quét secret tích hợp sẵn | Có, gitleaks | Có, Betterleaks | Tính năng GitHub riêng | Chưa rõ | Kiểm tra theo mẫu | Chưa rõ | Có, trong quét bảo mật | Chưa rõ |
+| Độ phủ từng file, exit code, SARIF | Có | Status check | Chưa rõ | Chưa rõ | Label | Status check | Status check | Output JSON |
+| Lưu trạng thái | Không (marker trong comment) | Phía nhà cung cấp | Chưa rõ | Portal nhà cung cấp | Chưa rõ | Phía nhà cung cấp | Phía nhà cung cấp | Không |
+| Mô hình giá | Miễn phí; bạn trả phí model | Theo seat + theo lượng dùng | Gói Copilot + AI credit | Credit theo lượng dùng | Miễn phí; bạn trả phí model | Credit theo lượng dùng | Theo seat | Miễn phí; bạn trả phí model |
+
+**Những điểm reviewloop còn thiếu:** đang ở giai đoạn tiền phát hành, chưa phát hành bản nào; Bitbucket mới ở mức xem
+trước; Codex và Cursor còn thử nghiệm; chưa có tích hợp IDE, chat, học từ phản hồi hay dashboard được host sẵn; bạn tự
+trả phí model; và cài đặt gồm một job CI cùng các secret, tốn công hơn cài một ứng dụng.
+
+**Khi nào nên chọn công cụ khác:** bạn không muốn cấu hình CI (một ứng dụng như CodeRabbit, Copilot code review, Qodo,
+Greptile hoặc Sourcery); bạn dùng Azure DevOps, Gitea hoặc Gerrit; bạn cần chat hoặc review trong IDE; bạn muốn công cụ
+học từ phản hồi của nhóm; bạn muốn công cụ mã nguồn mở dùng được với mọi model (PR-Agent); hoặc bạn muốn Claude trả lời
+khi được nhắc `@claude` và push bản sửa trên GitHub (Claude Code GitHub Actions). Chi tiết:
+[When to pick something else](docs/comparison.md#when-to-pick-something-else).
+
 ## Agent
 
 | Agent CLI | Trạng thái | Có sẵn trong image | Thông tin xác thực |
@@ -301,6 +334,7 @@ Agent CLI, cùng gitleaks và opengrep (tùy chọn), phải có trên `PATH`. `
 | Agent | [Claude Code](docs/agents/claude-code.md) · [Codex](docs/agents/codex.md) · [Cursor](docs/agents/cursor.md) |
 | Mô hình bảo mật | [docs/security.md](docs/security.md) |
 | Câu hỏi thường gặp | [docs/faq.md](docs/faq.md) |
+| So sánh với các công cụ khác | [docs/comparison.md](docs/comparison.md) |
 | Quyết định kiến trúc | [docs/adr/](docs/adr/0001-record-architecture-decisions.md) |
 
 ## Lộ trình

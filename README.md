@@ -28,6 +28,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/configuration.md">Configuration</a> ·
   <a href="docs/security.md">Security</a> ·
+  <a href="#comparison-with-other-tools">Comparison</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
@@ -218,6 +219,38 @@ workflow:
 The GitLab component works on GitLab.com and self-managed GitLab. On every platform, fork pull requests are not
 reviewed when they open; a user with write access starts the review with the `review` command.
 
+## Comparison with other tools
+
+A short summary as of 2026-11. Every cell about another product is sourced, with notes and per-tool caveats, in
+[Sources and details](docs/comparison.md). "unclear" means the vendor's public docs did not answer the question;
+"Not listed" means the platform is absent from the vendor's supported list. If anything is out of date, please
+[open an issue](https://github.com/tpham1467/reviewloop/issues/new).
+
+| | reviewloop | CodeRabbit | GitHub Copilot code review | Qodo (formerly Qodo Merge) | PR-Agent | Greptile | Sourcery | Claude Code GitHub Actions |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Open source | Yes, AGPL-3.0 | No | No | No | Yes, MIT | No | No | The action: MIT |
+| Where it runs | Your CI | SaaS; self-hosted on Enterprise | GitHub | SaaS; on-premises on Enterprise | Your CI, CLI or server | SaaS; self-hosted on Enterprise | SaaS; self-hosted on Enterprise | Your GitHub Actions runner |
+| Vendor holds a repo token | No | Yes (SaaS) | — | Yes (SaaS) | No | Yes (SaaS) | Yes | Optional (Claude GitHub App) |
+| Your own model or key | Yes | Self-hosted only | No | Enterprise only | Yes, via LiteLLM | Self-hosted only | Enterprise only | Yes (Claude) |
+| GitLab | Yes | Yes | Not listed | Yes | Yes | Yes | Yes | Beta |
+| Bitbucket Cloud / Data Center | Preview / Preview | Yes / Yes | Not listed | Yes / Yes | Yes / Yes | Yes / Enterprise | Not listed | — |
+| One-click suggestions | GitHub, GitLab | Yes | Yes | GitHub, GitLab | Yes, opt-in | Yes | GitHub | unclear |
+| Re-check resolves fixed threads | Yes, on command | After a push | unclear | On new commits | Tracks resolved findings | After a push | After a push | unclear |
+| Secret scanning built in | Yes, gitleaks | Yes, Betterleaks | Separate GitHub feature | unclear | Pattern checks | unclear | Yes, security scan | unclear |
+| Per-file coverage, exit code, SARIF | Yes | Status check | unclear | unclear | Labels | Status check | Status check | JSON outputs |
+| State storage | None (comment markers) | Vendor side | unclear | Vendor portal | unclear | Vendor side | Vendor side | None |
+| Pricing model | Free; you pay model usage | Per seat + usage | Copilot plan + AI credits | Usage credits | Free; you pay model usage | Usage credits | Per seat | Free; you pay model usage |
+
+**Where reviewloop falls short today:** it is pre-release with nothing published yet; Bitbucket is a preview; Codex
+and Cursor are experimental; there is no IDE integration, chat, learning from feedback or hosted dashboard; you pay
+your own model usage; and setup is a CI job plus secrets, more work than installing an app.
+
+**When to pick something else:** you want no CI setup (an app such as CodeRabbit, Copilot code review, Qodo,
+Greptile or Sourcery); you use Azure DevOps, Gitea or Gerrit; you want chat or IDE reviews; you want a reviewer that
+learns from your team's feedback; you want an open-source reviewer for any model (PR-Agent); or you want Claude to
+answer `@claude` mentions and push fixes on GitHub (Claude Code GitHub Actions). Details:
+[When to pick something else](docs/comparison.md#when-to-pick-something-else).
+
 ## Agents
 
 | Agent CLI | Status | In the image | Credentials |
@@ -297,6 +330,7 @@ The agent CLI and, optionally, gitleaks and opengrep must be on `PATH`. `reviewl
 | Agents | [Claude Code](docs/agents/claude-code.md) · [Codex](docs/agents/codex.md) · [Cursor](docs/agents/cursor.md) |
 | Security model | [docs/security.md](docs/security.md) |
 | FAQ | [docs/faq.md](docs/faq.md) |
+| Comparison with other tools | [docs/comparison.md](docs/comparison.md) |
 | Architecture decisions | [docs/adr/](docs/adr/0001-record-architecture-decisions.md) |
 
 ## Roadmap
