@@ -20,7 +20,7 @@ on:
     types: [created]
 
 permissions:
-  contents: read
+  contents: write
   pull-requests: write
 
 jobs:
@@ -73,8 +73,10 @@ Open a pull request. The job posts a "reviewing" summary comment, then inline fi
   a command reviewloop then refuses, and the `reopened` and `ready_for_review` events.
 - **Checkout.** The job checks out the trusted base branch and fetches the pull request head as git objects only.
   `persist-credentials: false` keeps the token out of `.git/config`; the fetch passes it on that one command.
-- **Token.** The run's `GITHUB_TOKEN` with `contents: read` and `pull-requests: write` reads the pull request and
-  posts comments. reviewloop never pushes.
+- **Token.** The run's `GITHUB_TOKEN` with `pull-requests: write` reads the pull request and posts comments.
+  `contents: write` is needed only to resolve review threads on a re-check: GitHub's API refuses it with
+  `pull-requests: write` alone. reviewloop never pushes, and the agent never receives the token. Without
+  `contents: write` a re-check still replies in each thread and leaves the fixed ones open, with a warning in the log.
 - **Artifacts.** `reviewloop.json` and `reviewloop.sarif` are written to the workspace. The example uploads them.
 
 ## Commands

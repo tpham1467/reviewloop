@@ -44,8 +44,9 @@ How each CLI is restricted, and why Codex and Cursor are experimental, is in
 
 ## CI setup checklist
 
-- **GitHub:** keep `persist-credentials: false` on `actions/checkout`. Give the job `contents: read` and
-  `pull-requests: write` only. Do not use `pull_request_target`.
+- **GitHub:** keep `persist-credentials: false` on `actions/checkout`. Give the job `contents: write` and
+  `pull-requests: write` only; `contents: write` is what GitHub requires to resolve a review thread. reviewloop never
+  pushes and the agent never receives the token. Do not use `pull_request_target`.
 - **GitLab:** store tokens as masked variables of type **Variable**.
 - Use an API key, cloud credentials or OIDC for team pipelines. Never share a personal subscription token
   (`CLAUDE_CODE_OAUTH_TOKEN`, a ChatGPT `auth.json`) across a team.

@@ -1,4 +1,5 @@
 import json
+import logging
 from pathlib import Path
 from typing import Any, cast
 
@@ -63,6 +64,13 @@ mutation($id: ID!) {
   minimizeComment(input: {subjectId: $id, classifier: RESOLVED}) { minimizedComment { isMinimized } }
 }
 """
+log = logging.getLogger(__name__)
+
+
+class _GraphQLForbidden(ReviewloopError):
+    """GitHub refused a GraphQL operation for the token's permissions."""
+
+
 # GraphQL node id prefixes: `IC_` an issue comment, `PRRT_` a review thread.
 _ISSUE_COMMENT_PREFIX = "IC_"
 _REVIEW_THREAD_PREFIX = "PRRT_"
@@ -198,8 +206,14 @@ class GitHubAdapter:
         if not isinstance(body, dict):
             raise ReviewloopError("GitHub GraphQL returned a non-object response")
         payload = cast("dict[str, Any]", body)
-        if payload.get("errors") or payload.get("data") is None:
-            raise ReviewloopError("GitHub GraphQL returned errors or no data")
+        errors = payload.get("errors")
+        if isinstance(errors, list) and errors:
+            items = [cast("dict[str, Any]", e) for e in cast("list[Any]", errors) if isinstance(e, dict)]
+            message = "; ".join(str(e.get("message", "")) for e in items)[:300]
+            error = _GraphQLForbidden if any(e.get("type") == "FORBIDDEN" for e in items) else ReviewloopError
+            raise error(f"GitHub GraphQL returned errors: {message}")
+        if payload.get("data") is None:
+            raise ReviewloopError("GitHub GraphQL returned no data")
         return cast("dict[str, Any]", payload["data"])
 
     def _pr_nodes(self, query: str, connection: str) -> list[dict[str, Any]]:
@@ -326,15 +340,17 @@ class GitHubAdapter:
 
     def resolve(self, thread: ThreadRef) -> None:
         node_id = thread.id
-        if node_id.startswith(_ISSUE_COMMENT_PREFIX):
-            self._graphql(_MINIMIZE_MUTATION, {"id": node_id})
-            return
-        if not node_id.startswith(_REVIEW_THREAD_PREFIX):
+        mutation = _MINIMIZE_MUTATION if node_id.startswith(_ISSUE_COMMENT_PREFIX) else _RESOLVE_MUTATION
+        if mutation is _RESOLVE_MUTATION and not node_id.startswith(_REVIEW_THREAD_PREFIX):
             found = self._thread_states().get(thread.note_id or thread.id)
             if found is None:
                 raise ReviewloopError(f"review thread {thread.id} not found")
             node_id = found[0]
-        self._graphql(_RESOLVE_MUTATION, {"id": node_id})
+        try:
+            self._graphql(mutation, {"id": node_id})
+        except _GraphQLForbidden:
+            # The reply is already posted; only the resolve needs the extra permission, so the run goes on.
+            log.warning("thread left open: resolving a thread needs `contents: write` on the job's GITHUB_TOKEN")
 
     def _summary_comment(self) -> Any:
         bot = self.bot_identity().username

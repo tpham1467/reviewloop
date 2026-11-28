@@ -26,7 +26,7 @@ On GitHub, Bedrock or Vertex can use short-lived credentials from the job's OIDC
 
 ```yaml
 permissions:
-  contents: read
+  contents: write
   pull-requests: write
   id-token: write
 steps:
