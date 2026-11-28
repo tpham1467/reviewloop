@@ -315,12 +315,26 @@ def test_resolve_looks_up_thread_id_for_fresh_comment():
         adapter.resolve(ThreadRef(id="1", note_id="1"))
 
 
-def test_graphql_errors_raise():
+def test_graphql_errors_raise_with_github_message():
     adapter = make("comment_review.json")[0]
     with patch("reviewloop.vcs.github.httpx.post") as post:
-        post.return_value.json.return_value = {"errors": [{"message": "no"}]}
-        with pytest.raises(ReviewloopError):
+        post.return_value.json.return_value = {"errors": [{"type": "NOT_FOUND", "message": "Could not resolve node"}]}
+        with pytest.raises(ReviewloopError, match="Could not resolve node"):
             adapter.resolve(ThreadRef(id="PRRT_1"))
+
+
+FORBIDDEN = {"data": {"resolveReviewThread": None},
+             "errors": [{"type": "FORBIDDEN", "message": "Resource not accessible by integration"}]}  # fmt: skip
+
+
+@pytest.mark.parametrize("ref", ["PRRT_1", "IC_1"])
+def test_resolve_forbidden_leaves_thread_open_and_warns(ref, caplog):
+    # GITHUB_TOKEN can reply with pull-requests: write, but resolving a thread also needs contents: write.
+    adapter = make("comment_review.json")[0]
+    with patch("reviewloop.vcs.github.httpx.post") as post:
+        post.return_value.json.return_value = FORBIDDEN
+        adapter.resolve(ThreadRef(id=ref, note_id="10"))
+    assert "contents: write" in caplog.text
 
 
 def test_read_file():

@@ -16,8 +16,10 @@ on:
   issue_comment:
     types: [created]
 
+# contents: write is only for resolving fixed review threads (a GitHub API rule). reviewloop never pushes, and the agent
+# never receives the token.
 permissions:
-  contents: read
+  contents: write
   pull-requests: write
 
 jobs:
