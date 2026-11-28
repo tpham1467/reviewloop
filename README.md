@@ -32,6 +32,11 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
+<p align="center">
+  <img alt="reviewloop posts a finding on lines 6-7 of a real pull request, with a suggested change you can commit in one click" src="docs/assets/demo-findings.webp" width="860"><br>
+  <sub>A real run on a test pull request: inline findings on the exact lines, with a suggested change you can commit.</sub>
+</p>
+
 ---
 
 ## What is reviewloop
