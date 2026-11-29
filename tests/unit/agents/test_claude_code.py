@@ -40,11 +40,12 @@ def _options(make_task, tmp_path: Path, **update: object):
 
 
 def test_options_keep_tool_limits(make_task, tmp_path: Path) -> None:
-    o = _options(make_task, tmp_path)
+    task = make_task(step="review")
+    o = ClaudeCodeAdapter().options(task, tmp_path / "agent-launcher")
 
     assert o.allowed_tools == [
         "Read", "Grep", "Glob", "Skill", "Bash(git log:*)", "Bash(git blame:*)", "Bash(git show:*)",
-        "Bash(git diff:*)", "Edit(.reviewloop/out/review.json)",
+        "Bash(git diff:*)", f"Edit(/{(task.workdir.resolve() / '.reviewloop/out/review.json').as_posix()})",
     ]  # fmt: skip
     assert o.tools == ["Read", "Grep", "Glob", "Skill", "Bash", "Write"]
     disallowed = set(o.disallowed_tools)
@@ -255,7 +256,8 @@ def test_run_sends_prompt_as_user_message(fake_agent: str, make_task) -> None:
 def _alive(pid: int) -> bool:
     try:
         stat = Path(f"/proc/{pid}/stat").read_text()
-    except FileNotFoundError:
+    # ESRCH when the process is reaped between open and read.
+    except (FileNotFoundError, ProcessLookupError):
         return False
     return stat.rsplit(")", 1)[1].split()[0] != "Z"
 
