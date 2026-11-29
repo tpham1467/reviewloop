@@ -157,6 +157,21 @@ Run 2026-11-28 on `main` with Claude Code, both models at once on one machine; [
 Floors for a release: recall 0.6, precision 0.5. A false positive here is any finding beyond the seeded bug, so some
 are real but unplanned issues.
 
+### AACR-Bench
+
+All 151 pull requests of [AACR-Bench](https://github.com/alibaba/aacr-bench) v2: real GitHub PRs from 42
+repositories with 880 human-verified review comments. Reviewed by Claude Sonnet 5.5 (effort medium) through
+Claude Code, several PRs in parallel; Claude Opus 5.5 judged which findings describe the same problem in the same
+place as a reference comment. Run 2026-11-29 on `main` (a0838e5) plus #37.
+
+| Reviewer | Judge | PRs | Precision | Recall | F1 |
+| --- | --- | --- | --- | --- | --- |
+| reviewloop, Sonnet 5.5 medium | Opus 5.5 | 142 | 0.45 (135 / 299) | 0.15 (131 / 880) | 0.22 |
+
+Nine PRs were left out because GitHub no longer serves their commits; no reviewed PR failed. Recall by AACR category:
+code defect 0.19, security 0.21, performance 0.11, maintainability 0.04. The AACR paper scores with a different
+judge (Qwen3-235B), so its numbers are not directly comparable.
+
 ## Comparison with other tools
 
 **Why reviewloop:**
