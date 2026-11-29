@@ -11,6 +11,7 @@ import tempfile
 import threading
 from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import cast
 
 from pydantic import BaseModel, ValidationError
 
@@ -129,10 +130,18 @@ Emit = Callable[[object], None]
 
 
 def _jsonable(message: object) -> object:
+    """SDK messages as JSON; a dataclass keeps its class name under "type" at every level, so tool-use and
+    tool-result blocks stay distinguishable in the transcript."""
     if isinstance(message, BaseModel):
         return message.model_dump(mode="json")
     if dataclasses.is_dataclass(message) and not isinstance(message, type):
-        return {"type": type(message).__name__, **dataclasses.asdict(message)}
+        fields = {f.name: _jsonable(getattr(message, f.name)) for f in dataclasses.fields(message)}
+        return {"type": type(message).__name__, **fields}
+    if isinstance(message, dict):
+        items = cast("dict[object, object]", message)
+        return {str(k): _jsonable(v) for k, v in items.items()}
+    if isinstance(message, list | tuple):
+        return [_jsonable(v) for v in cast("list[object]", message)]
     return message
 
 

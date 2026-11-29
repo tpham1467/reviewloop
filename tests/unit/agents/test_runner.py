@@ -221,3 +221,25 @@ def test_run_agent_process_timeout_kills_launched_agent(make_task, tmp_path: Pat
     with pytest.raises(AgentStepError, match="timed out"):
         run_agent_process(make_task(timeout_s=1), session, home=home)
     assert started[0].wait(timeout=5) != 0
+
+
+def test_transcript_keeps_nested_dataclass_types(make_task) -> None:
+    from dataclasses import dataclass
+
+    @dataclass
+    class Block:
+        id: str
+
+    @dataclass
+    class Message:
+        content: list[Block]
+
+    task = make_task()
+
+    def session(emit) -> None:
+        emit(Message(content=[Block(id="t1")]))
+        _write_ok(task)
+
+    run_agent_process(task, session)
+    line = json.loads((task.workdir / ".reviewloop/logs/review-1.jsonl").read_text().splitlines()[0])
+    assert line == {"type": "Message", "content": [{"type": "Block", "id": "t1"}]}

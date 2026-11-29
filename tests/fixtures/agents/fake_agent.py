@@ -6,6 +6,7 @@ sandbox), because the adapter scrubs the environment. Finds its output path in a
 or in the config's `out` key for a CLI whose argv does not name the output file.
 """
 
+import itertools
 import json
 import os
 import re
@@ -19,11 +20,30 @@ GRANDCHILD = "import time; time.sleep(30)"
 
 def spawn_grandchild() -> None:
     child = subprocess.Popen([sys.executable, "-c", GRANDCHILD])  # noqa: S603
-    print(json.dumps({"grandchild": child.pid}), flush=True)
+    print(json.dumps({"type": "system", "subtype": "grandchild", "grandchild": child.pid}), flush=True)
+
+
+def read_stream_json_prompt() -> str:
+    """Speak just enough of the Claude Agent SDK's stdin protocol: answer `initialize`, return the user message."""
+    for line in sys.stdin:
+        msg = json.loads(line)
+        if msg.get("type") == "control_request":
+            request = msg["request"]
+            response = {"subtype": "success", "request_id": msg["request_id"], "response": {}}
+            print(json.dumps({"type": "control_response", "response": response}), flush=True)
+            if request.get("subtype") != "initialize":
+                continue
+        elif msg.get("type") == "user":
+            return str(msg["message"]["content"])
+    return ""
 
 
 def main() -> int:
-    prompt = sys.stdin.read()
+    argv = sys.argv[1:]
+    stream = ("--input-format", "stream-json") in itertools.pairwise(argv)
+    prompt = read_stream_json_prompt() if stream else sys.stdin.read()
+    if os.environ.get("FAKE_AGENT_ARGV_FILE"):
+        Path(os.environ["FAKE_AGENT_ARGV_FILE"]).write_text(json.dumps(sys.argv[1:]))
     config = json.loads(Path(".reviewloop/fake-agent.json").read_text())
     match = re.search(r"\.reviewloop/out/[\w.-]+\.json", " ".join(sys.argv[1:]))
     if match is None and "out" not in config:
@@ -31,7 +51,7 @@ def main() -> int:
         return 3
     out = Path(match.group(0) if match else config["out"])
     mode = config.get("mode", "good")
-    print(json.dumps({"type": "system", "subtype": "init", "mode": mode}))
+    print(json.dumps({"type": "system", "subtype": "init", "mode": mode, "claude_code_version": "2.1.332"}), flush=True)
     good = json.dumps(config.get("output", {}))
     if mode == "good":
         out.write_text(good)
@@ -81,7 +101,17 @@ def main() -> int:
     elif mode == "exit1":
         print("fake agent failure", file=sys.stderr)
         return 1
-    print(json.dumps({"type": "result", "subtype": "success"}))
+    result = {
+        "type": "result",
+        "subtype": "success",
+        "duration_ms": 1,
+        "duration_api_ms": 1,
+        "is_error": False,
+        "num_turns": 1,
+        "session_id": "fake",
+        "total_cost_usd": 0,
+    }
+    print(json.dumps(result), flush=True)
     return 0
 
 
