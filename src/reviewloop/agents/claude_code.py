@@ -138,7 +138,9 @@ class ClaudeCodeAdapter:
     def options(self, task: AgentTask, launcher: Path) -> "ClaudeAgentOptions":
         sdk = require_sdk(SDK, self.name, "claude")
         allowed = ["Read", "Grep", "Glob", "Skill", *(f"Bash({cmd}:*)" for cmd in GIT_COMMANDS)]
-        allowed.append(f"Edit({output_path(task).as_posix()})")
+        # Absolute (`//` prefix): a relative rule resolves against the shell's cwd, so after a `cd` in Bash the
+        # output file no longer matches and dontAsk denies the write.
+        allowed.append(f"Edit(/{(task.workdir.resolve() / output_path(task)).as_posix()})")
         return sdk.ClaudeAgentOptions(
             cwd=task.workdir,
             cli_path=launcher,
