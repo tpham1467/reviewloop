@@ -59,50 +59,64 @@ def test_effort_default_and_values():
     with pytest.raises(ConfigError):
         load_config("effort: max\n")
 
+
 # test_isolation.py
 def test_env_launcher_passes_only_given_env(tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_TOKEN", "ghp_secret")
     monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "sdk-py")
-    launcher = install_env_launcher(tmp_path, "/usr/bin/env", {"PATH": os.defpath, "HOME": str(tmp_path), "ANTHROPIC_API_KEY": "sk-x"})
+    launcher = install_env_launcher(
+        tmp_path, "/usr/bin/env", {"PATH": os.defpath, "HOME": str(tmp_path), "ANTHROPIC_API_KEY": "sk-x"}
+    )
     out = subprocess.run([str(launcher)], capture_output=True, text=True, check=True).stdout
     assert "GITHUB_TOKEN" not in out
     assert "ANTHROPIC_API_KEY=sk-x" in out
-    assert "CLAUDE_CODE_ENTRYPOINT=sdk-py" in out          # protocol var passed through from the SDK's env
-    assert "sk-x" not in launcher.read_text()               # credential lives in the 0600 env file
+    assert "CLAUDE_CODE_ENTRYPOINT=sdk-py" in out  # protocol var passed through from the SDK's env
+    assert "sk-x" not in launcher.read_text()  # credential lives in the 0600 env file
     env_file = next(tmp_path.glob("*.env"))
     assert env_file.stat().st_mode & 0o777 == 0o600
+
 
 def test_require_sdk_missing_names_extra():
     with pytest.raises(ConfigError, match=r"pip install 'reviewloop\[nope\]'"):
         require_sdk("no_such_module_xyz", "nope-agent", "nope")
 
+
 # test_runner.py
 def test_run_agent_process_writes_transcript_and_reads_output(make_task):
     task = make_task()
+
     def session(emit):
         emit({"type": "assistant", "text": "hi"})
         (task.workdir / ".reviewloop/out/review.json").write_text('{"message": "ok", "count": 2}')
+
     result = run_agent_process(task, session)
     assert result.output.count == 2
     lines = (task.workdir / ".reviewloop/logs/review-1.jsonl").read_text().splitlines()
     assert json.loads(lines[0])["text"] == "hi"
+
 
 def test_run_agent_process_timeout(make_task):
     task = make_task(timeout_s=1)
     with pytest.raises(AgentStepError, match="timed out after 1s"):
         run_agent_process(task, lambda emit: time.sleep(5))
 
+
 def test_run_agent_process_wraps_sdk_errors(make_task):
-    def boom(emit): raise RuntimeError("auth failed for sk-ant-api03-secretsecretsecret")
+    def boom(emit):
+        raise RuntimeError("auth failed for sk-ant-api03-secretsecretsecret")
+
     with pytest.raises(AgentStepError, match="step 'review': agent failed") as exc:
         run_agent_process(make_task(), boom)
     assert "secretsecret" not in str(exc.value)
 
+
 def test_run_agent_process_rejects_extra_write(make_task):
     task = make_task()
+
     def session(emit):
         (task.workdir / "app.py").write_text("x")
         (task.workdir / ".reviewloop/out/review.json").write_text('{"message": "ok", "count": 2}')
+
     with pytest.raises(AgentStepError, match="changed files outside"):
         run_agent_process(task, session)
 ```
@@ -140,20 +154,25 @@ def test_options_keep_tool_limits(make_task, tmp_path):
     assert o.cli_path == tmp_path / "agent-launcher"
     assert o.cwd == make_task().workdir
 
+
 def test_options_pass_model_and_effort(make_task, tmp_path):
     task = make_task().model_copy(update={"model": "claude-sonnet-5-5", "effort": "medium"})
     o = ClaudeCodeAdapter().options(task, tmp_path / "l", tmp_path)
     assert (o.model, o.effort) == ("claude-sonnet-5-5", "medium")
     assert ClaudeCodeAdapter().options(make_task(), tmp_path / "l", tmp_path).effort is None
 
+
 def test_run_child_never_sees_vcs_tokens(fake_claude_sdk, make_task, monkeypatch):
-    monkeypatch.setenv("GITHUB_TOKEN", "ghp_x"); monkeypatch.setenv("GITLAB_TOKEN", "glpat-x")
-    monkeypatch.setenv("JIRA_API_TOKEN", "jira-x"); monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-x")
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp_x")
+    monkeypatch.setenv("GITLAB_TOKEN", "glpat-x")
+    monkeypatch.setenv("JIRA_API_TOKEN", "jira-x")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-x")
     task = make_task(mode="dump-env")
     ClaudeCodeAdapter(cli=fake_claude_sdk).run(task)
     env = json.loads((task.workdir / ".reviewloop/out/review.json").read_text())["message"]
     assert "GITHUB_TOKEN" not in env and "GITLAB_TOKEN" not in env and "JIRA_API_TOKEN" not in env
     assert "ANTHROPIC_API_KEY" in env
+
 
 def test_missing_sdk_is_config_error(monkeypatch):
     monkeypatch.setitem(sys.modules, "claude_agent_sdk", None)
@@ -193,10 +212,12 @@ def test_config_overrides_match_todays_flags(make_task, tmp_path):
     assert 'shell_environment_policy.inherit="none"' in cfg.config_overrides
     assert "project_doc_max_bytes=0" in cfg.config_overrides
 
+
 def test_thread_is_read_only_and_denies_approvals(make_task):
     kw = CodexAdapter().thread_kwargs(make_task().model_copy(update={"model": "gpt-5.5", "effort": "low"}))
     assert kw["approval_mode"] is ApprovalMode.deny_all and kw["sandbox"] is Sandbox.read_only
     assert kw["ephemeral"] is True and kw["model"] == "gpt-5.5"
+
 
 def test_final_message_becomes_output_file(make_task, monkeypatch):
     # fake Codex: thread.run returns a TurnResult whose final agent message is the JSON
@@ -235,8 +256,10 @@ def test_cursor_gets_read_tools_only(make_task, monkeypatch):
     assert set(o["tools"]) == set(READ_TOOLS) and "shell" not in o["tools"]
     assert o["api_key"] == "key_x" and o["local"].setting_sources == ["user"]
 
+
 def test_cursor_api_key_not_in_bridge_env(fake_bridge, make_task, monkeypatch):
-    monkeypatch.setenv("CURSOR_API_KEY", "key_x"); monkeypatch.setenv("GITHUB_TOKEN", "ghp_x")
+    monkeypatch.setenv("CURSOR_API_KEY", "key_x")
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp_x")
     ...  # the launcher env file holds neither
 ```
 
