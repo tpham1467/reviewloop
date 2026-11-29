@@ -48,8 +48,9 @@ reviewloop là một job trong CI của bạn. Nó chạy một coding agent (Cl
 review lên pull request. Không server, không tài khoản, không telemetry. Ví dụ thật:
 [reviewloop-demo #3](https://github.com/tpham1467/reviewloop-demo/pull/3).
 
-> **Trạng thái:** chưa phát hành. Gói PyPI, image, tag action `v0` và component GitLab sẽ có từ bản phát hành đầu
-> tiên (`0.1.0`).
+> **Trạng thái:** `0.x`, đã phát hành: [`reviewloop-ai`](https://pypi.org/project/reviewloop-ai/) trên PyPI, image
+> `ghcr.io/tpham1467/reviewloop` và tag action `v0`. Component GitLab chưa lên CI/CD Catalog; tạm thời tham chiếu
+> component bằng tag cụ thể.
 
 ## Tính năng
 

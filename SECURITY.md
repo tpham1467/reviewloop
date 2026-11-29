@@ -9,4 +9,4 @@ Include the affected version, steps to reproduce and the impact. You will get an
 
 ## Supported versions
 
-The project is pre-release. Only the latest commit on `main` receives fixes.
+The project is in `0.x`. Only the latest release and `main` receive fixes.

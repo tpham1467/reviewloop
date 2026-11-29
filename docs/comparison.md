@@ -59,8 +59,8 @@ resolved all 6).
 
 ## What reviewloop does not do (yet)
 
-- **Pre-release.** No version has been published yet: the PyPI package, the container image, the `v0` action tag and
-  the GitLab CI/CD Catalog component appear with the first release.
+- **Early `0.x` releases.** The PyPI package, the container image and the `v0` action tag are published; the GitLab
+  CI/CD Catalog listing is not yet.
 - **Bitbucket is in preview.** Bitbucket Cloud (Pipelines) and Bitbucket Data Center with Jenkins work, but are
   previews. One-click suggestions are GitHub and GitLab only.
 - **Codex and Cursor are experimental.** Only Claude Code is held to the review tool set
