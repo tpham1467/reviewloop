@@ -164,7 +164,12 @@ are real but unplanned issues.
 - Runs entirely in your CI, with your agent and your keys; no vendor holds a token for your repositories.
 - Every finding sits on the exact lines it quotes, with one-click suggestions on GitHub and GitLab.
 - `/reviewloop recheck` replies in every thread and resolves the fixed ones.
-- gitleaks plus two security agents, the second verifying the first's findings.
+- Security review: gitleaks on the PR's commits, opengrep with your rules, and two security agents, the second
+  verifying the first's findings.
+- Large pull requests are split into groups reviewed in parallel; a file that does not fit is reported as failed,
+  never silently skipped.
+- Reads the SARIF your build and linters already write, and confirms the results on changed lines.
+- A quality gate removes findings the diff disproves, but never critical or protected-category ones.
 - A CI signal: per-file coverage, exit codes and SARIF.
 
 | | reviewloop (AGPL-3.0) | OpenPR (MIT) | PR-Agent (MIT) | CodeRabbit | GitHub Copilot code review |
@@ -175,6 +180,8 @@ are real but unplanned issues.
 | Platforms | GitHub, GitLab; Bitbucket preview | GitHub, GitLab, Bitbucket Cloud | GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Gerrit | GitHub, GitLab, Bitbucket, Azure DevOps | GitHub, Azure DevOps |
 | Re-check resolves fixed threads | Yes, on command | On re-review, if enabled | Tracks resolved findings | After a push | unclear |
 | Exit code and SARIF | Yes | unclear | Labels; SARIF unclear | Status check; SARIF unclear | unclear |
+| Large pull requests | Split into groups, none skipped silently | Warning above 30 files | Largest patches first, rest skipped | 150 or 300 files per review | No limit documented |
+| Reads your CI's analyzer results (SARIF) | Yes | No | unclear | Runs its own linters | unclear |
 
 Sources (as of 2026-11), more tools, what reviewloop does not do yet and when to pick something else:
 [Comparison](docs/comparison.md). "unclear" means the vendor's docs do not say.
