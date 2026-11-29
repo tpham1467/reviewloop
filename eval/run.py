@@ -127,11 +127,23 @@ def build_aacr(case: AacrCase, root: Path) -> tuple[Path, str, str]:
     repo.mkdir()
     git(repo, "init", "-q", "-b", "main")
     git(repo, "remote", "add", "origin", case.repo_url)
-    git(repo, "fetch", "-q", "--no-tags", "--depth=1", "origin", case.base_commit)
-    git(repo, "branch", "main", "FETCH_HEAD", "-f")
-    git(repo, "fetch", "-q", "--no-tags", "--depth=50", "origin", case.head_commit)
+    git(repo, "fetch", "-q", "--no-tags", "--depth=1", "origin", case.base_commit, case.head_commit)
+    git(repo, "branch", "main", case.base_commit, "-f")
     git(repo, "checkout", "-q", "-b", "feature", case.head_commit)
+    # The diff needs a merge-base; the base branch may be hundreds of commits past the fork point.
+    for deepen in ("--deepen=50", "--deepen=500", "--deepen=5000", "--unshallow"):
+        if _has_merge_base(repo):
+            break
+        git(repo, "fetch", "-q", "--no-tags", deepen, "origin", case.base_commit, case.head_commit)
     return repo, case.base_commit, case.head_commit
+
+
+def _has_merge_base(repo: Path) -> bool:
+    try:
+        git(repo, "merge-base", "main", "feature")
+    except subprocess.CalledProcessError:
+        return False
+    return True
 
 
 def load_seeded() -> list[Case]:
