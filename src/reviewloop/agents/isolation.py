@@ -6,6 +6,7 @@ file (plus the transcript reviewloop writes and the git index that `git diff` re
 """
 
 import contextlib
+import ctypes
 import hashlib
 import importlib
 import os
@@ -299,6 +300,24 @@ def require_sdk(module: str, agent: str, extra: str) -> ModuleType:
         return importlib.import_module(module)
     except ImportError as exc:
         raise ConfigError(f"agent {agent} needs its SDK: pip install 'reviewloop-ai[{extra}]'") from exc
+
+
+PR_SET_DUMPABLE = 4
+
+
+def protect_process_environment() -> None:
+    """Make this process's `/proc/<pid>/environ` (and memory) unreadable by the agents it starts.
+
+    The env launcher keeps tokens out of an agent's own environment, but an agent runs as the same user, so its read
+    tools could open `/proc/<reviewloop pid>/environ`, which lists the VCS and tracker tokens reviewloop was started
+    with. A non-dumpable process's /proc files belong to root. Children become dumpable again when they exec, so the
+    agents themselves are unaffected. Linux only; elsewhere there is no /proc to protect.
+    """
+    if sys.platform != "linux":
+        return
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0:
+        raise OSError(ctypes.get_errno(), "prctl(PR_SET_DUMPABLE, 0) failed")
 
 
 def install_env_launcher(home: Path, target: str, env: Mapping[str, str]) -> Path:

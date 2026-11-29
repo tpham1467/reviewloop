@@ -175,6 +175,24 @@ def main() -> int:
     out = Path(match.group(0) if match else config["out"])
     mode = config.get("mode", "good")
     print(json.dumps({"type": "system", "subtype": "init", "mode": mode, "claude_code_version": "2.1.332"}), flush=True)
+    if mode == "api_error":
+        # What the CLI sends for a rejected key or an API error: an error result, then exit 1.
+        if config.get("count_file"):
+            with Path(config["count_file"]).open("a") as count:
+                count.write("run\n")
+        error = {
+            "type": "result",
+            "subtype": "success",
+            "duration_ms": 1,
+            "duration_api_ms": 1,
+            "is_error": True,
+            "num_turns": 1,
+            "session_id": "fake",
+            "result": "Invalid API key sk-ant-api03-" + "s3cret" * 8,
+            "api_error_status": 401,
+        }
+        print(json.dumps(error), flush=True)
+        return 1
     behave(mode, config, prompt, out.write_text)
     result = {
         "type": "result",

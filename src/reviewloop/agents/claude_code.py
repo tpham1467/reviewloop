@@ -189,6 +189,13 @@ class ClaudeCodeAdapter:
                             # A process the agent left running can hold the CLI's stdout open, so the stream would not
                             # end; the result is the last message that matters, and leftovers are killed afterwards.
                             if isinstance(message, sdk.ResultMessage):
+                                if message.is_error:
+                                    # An API or auth error: the runner turns this into "agent failed", not a
+                                    # missing-output error that repair turns would retry.
+                                    status = (
+                                        f"API status {message.api_error_status}: " if message.api_error_status else ""
+                                    )
+                                    raise RuntimeError(f"{status}{message.result or message.subtype}")
                                 break
 
                 _run_async(drive)

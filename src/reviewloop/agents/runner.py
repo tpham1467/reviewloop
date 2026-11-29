@@ -11,7 +11,12 @@ from typing import cast
 from pydantic import BaseModel, ValidationError
 
 from reviewloop.agents.base import AgentAdapter, AgentResult, AgentTask
-from reviewloop.agents.isolation import kill_launched, snapshot, verify_only_output_changed
+from reviewloop.agents.isolation import (
+    kill_launched,
+    protect_process_environment,
+    snapshot,
+    verify_only_output_changed,
+)
 from reviewloop.errors import AgentStepError
 from reviewloop.output.redact import redact
 
@@ -98,6 +103,7 @@ def run_agent_process(task: AgentTask, session: Callable[[Emit], None], home: Pa
     `AgentOutputError` (repairable) for missing or invalid output, and `AgentStepError` for anything else.
     """
     rel = output_path(task)
+    protect_process_environment()
     (task.workdir / rel).unlink(missing_ok=True)
     transcript = _transcript_path(task)
     before = snapshot(task.workdir)
@@ -118,10 +124,13 @@ def run_agent_process(task: AgentTask, session: Callable[[Emit], None], home: Pa
 
         worker = threading.Thread(target=target, name=f"agent-{task.step}", daemon=True)
         worker.start()
-        worker.join(task.timeout_s)
+        try:
+            worker.join(task.timeout_s)
+        finally:
+            # Also on an interrupt (a cancelled CI job), so the agent does not outlive the run.
+            if home is not None:
+                kill_launched(home)
         timed_out = worker.is_alive()
-        if home is not None:
-            kill_launched(home)
         if timed_out:
             # The SDK sees its child die and returns; the thread is a daemon in case it does not.
             worker.join(5)

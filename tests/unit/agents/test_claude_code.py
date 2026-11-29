@@ -200,6 +200,20 @@ def test_run_nonzero_exit_fails_step(fake_agent: str, make_task) -> None:
         ClaudeCodeAdapter(binary=fake_agent).run(make_task(mode="exit1"))
 
 
+def test_api_error_result_fails_once_with_its_cause(fake_agent: str, make_task, tmp_path: Path) -> None:
+    from reviewloop.agents.runner import run_with_repair
+
+    count = tmp_path / "runs.txt"
+    task = make_task(mode="api_error", count_file=str(count))
+
+    with pytest.raises(AgentStepError, match=r"step 'review': agent failed: .*401.*Invalid API key") as caught:
+        run_with_repair(ClaudeCodeAdapter(binary=fake_agent), task)
+
+    # An API error is not an output problem: no repair turns.
+    assert count.read_text().count("run") == 1
+    assert "s3cret" not in str(caught.value)
+
+
 def test_run_missing_binary_fails_step(make_task, tmp_path: Path) -> None:
     with pytest.raises(AgentStepError, match=r"review.*agent failed"):
         ClaudeCodeAdapter(binary=str(tmp_path / "no-such-cli")).run(make_task())
