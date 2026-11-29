@@ -256,7 +256,8 @@ def test_run_sends_prompt_as_user_message(fake_agent: str, make_task) -> None:
 def _alive(pid: int) -> bool:
     try:
         stat = Path(f"/proc/{pid}/stat").read_text()
-    except FileNotFoundError:
+    # ESRCH when the process is reaped between open and read.
+    except (FileNotFoundError, ProcessLookupError):
         return False
     return stat.rsplit(")", 1)[1].split()[0] != "Z"
 
