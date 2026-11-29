@@ -36,7 +36,24 @@ resolved all 6).
    the exit code is `0`, `1` (a finding at or above `fail_on`) or `2` (an infrastructure error or a failed file); and
    each run writes `reviewloop.json` and `reviewloop.sarif` (SARIF 2.1.0). For every other tool in the table, SARIF
    output is unclear from its docs.
-6. **No server or database to run, one tool for several forges.** Run state lives in hidden markers in reviewloop's
+6. **Large pull requests are split, not cut.** Above `large_diff_lines` (3,000 changed lines by default) the diff is
+   split by top-level directory into groups of about that size, up to 20, each reviewed by its own agent run, 5 at a
+   time. A file is never silently dropped: one over four times the group size, or past the 20th group, ends as
+   `failed` with the reason `too_large` in the summary and in `reviewloop.json`, and the job exits `2`. Other tools
+   document a cap instead: CodeRabbit reviews at most 150 or 300 files per pull request by plan[^cr-plans], Sourcery
+   skips the review of a diff over 150,000 to 500,000 characters by plan[^so-plans], and PR-Agent fits the largest
+   patches into the model's token budget, lists the rest by name and skips the remainder[^pra-compress].
+7. **Your own tools' results as hints.** `tool_reports` points reviewloop at SARIF files your CI already writes
+   (.NET build warnings, ESLint, Ruff, golangci-lint, PHPStan). Results on changed lines go to the review agent, which
+   confirms each in the code before reporting it, and the summary counts them per tool
+   ([Tool reports](configuration.md#tool-reports)). reviewloop never runs these tools. CodeRabbit runs its own set of
+   linters in its sandbox[^cr-tools]; for the other tools in the table, reading your CI's analyzer results is
+   unclear from their docs.
+8. **A filter that cannot remove the findings that matter most.** A quality-gate agent drops a finding only when the
+   diff does not contain its code or a diff line directly contradicts it. Python applies the decision and never drops
+   a `critical` finding or one in a protected category: API contract, concurrency, authorization, data loss and null
+   safety.
+9. **No server or database to run, one tool for several forges.** Run state lives in hidden markers in reviewloop's
    own comments, so there is nothing to host or back up. GitHub, GitLab.com and self-managed GitLab are supported, and
    Bitbucket Cloud and Data Center are in preview, from the same AGPL-3.0 code.
 
@@ -112,7 +129,9 @@ commit in over a year.
 | Other platforms | — | — | Azure DevOps, Gitea, Gerrit, CodeCommit[^pra-platforms] | Azure DevOps, Forgejo[^kd-quickstart] | Azure DevOps[^cr-platforms] | Azure DevOps[^gh-ccr] | Azure DevOps, Gerrit[^qodo-deploy] | Gitea (Enterprise), Perforce (on-premises)[^gr-providers] | — | — |
 | Inline comments with one-click suggestions | Yes on GitHub and GitLab; inline comments only on Bitbucket | Yes, line comments with `suggestion` blocks[^op-demo] | Yes, with `committable_code_suggestions` on[^pra-review] | Inline comments with a concrete suggestion[^kd-flow]; committable suggestions in alpha, GitHub only[^kd-general] | Yes[^cr-review] | Yes[^gh-ccr] | Yes on GitHub and GitLab[^qodo-suggest] | Yes[^gr-first] | Yes on GitHub[^so-review] | Inline comments: yes[^cca-docs]; suggestions: unclear |
 | Explicit re-check that resolves fixed threads | Yes: `/reviewloop recheck` gives a verdict per thread and resolves the fixed ones | Running `/open-pr:review` again re-reads each thread and confirms fixed findings; it resolves them only if `auto_resolve_fixed_findings` is on (off by default)[^op-how][^op-config] | Tracks resolved findings across full reviews[^pra-review]; thread resolution: unclear | On each new commit it checks which suggestions were implemented and resolves a thread once the suggestion is fully implemented[^kd-changelog] | After a push it may resolve threads it confirms fixed[^cr-review] | unclear; re-reviews on request, or on each push if configured[^gh-ccr] | Yes, on each new commit, where the provider supports it[^qodo-resolved] | Comments resolve when you push the fix (stated for its Fix with your Agent flow)[^gr-features] | Yes, re-reviews after each commit resolve addressed threads (5 automatic re-reviews per PR)[^so-review] | unclear |
+| Large pull requests | Split into groups of `large_diff_lines` (3,000) reviewed in parallel, up to 20; a file that does not fit ends `failed` (`too_large`), never silently skipped | A warning above 30 files; files over 20 KB are left out of the first read[^op-config] | Fits the largest patches into the token budget, lists the rest by name and skips the remainder[^pra-compress] | Skips the review above 2,000 eligible files; the reason shows in its check[^kd-flow] | At most 150 or 300 files per review, by plan[^cr-plans] | No size limit documented; dependency manifests, logs and SVGs are not reviewed[^gh-ccr] | unclear | unclear | Skips the review above 150,000 to 500,000 diff characters, by plan[^so-plans] | unclear |
 | Secret scanning built in | Yes, gitleaks on the PR's commits | No scanner documented; hardcoded secrets are part of its security criterion[^op-criteria] | Deterministic risk checks flag authentication and secrets patterns[^pra-review] | unclear; a cookbook recipe adds a rule for hardcoded secrets[^kd-security] | Yes, Betterleaks on changed files[^cr-secrets] | Not part of code review; GitHub secret scanning is a separate feature[^gh-secret] | unclear | unclear | Yes, in security scans (full scanning on the Team plan)[^so-plans][^so-security] | unclear |
+| Reads your CI's analyzer results | Yes: SARIF files from `tool_reports`, as hints on changed lines | No; a failing CI status raises a warning[^op-config] | unclear | unclear | Runs its own linters in its sandbox[^cr-tools]; reading your CI's results: unclear | unclear; GitHub Code Quality is a separate feature[^gh-ccr] | unclear | unclear | unclear | Can read CI results with `actions: read`[^cca-docs] |
 | Per-file coverage, CI exit code, SARIF | Yes: each file ends reviewed, excluded or failed; exit codes 0/1/2 with `fail_on`; JSON and SARIF 2.1.0 | unclear | Labels your CI can gate on[^pra-review]; SARIF: unclear | A check that reports whether the review ran (GitHub App, Forgejo)[^kd-flow]; the CLI exits 1 with `--fail-on`[^kd-cli]; SARIF: unclear | Status check[^cr-status]; coverage and SARIF: unclear | unclear; merge gating comes from the separate GitHub Code Quality[^gh-ccr] | unclear | Status check[^gr-config]; SARIF: unclear | Status check[^so-docs]; SARIF: unclear | Structured JSON as action outputs[^cca-repo]; SARIF: unclear |
 | State storage | None: hidden markers in its own comments | A local data directory (memory, settings, worktrees) kept in a local git repository[^op-config] | unclear; per-commit review keeps hidden markers in its own comments[^pra-review] | Vendor side, or your server with PostgreSQL and MongoDB[^kd-data][^kd-deploy] | Vendor side (learnings, code index, cache)[^cr-faq] | unclear | Vendor portal (configuration, resolved findings)[^qodo-features][^qodo-resolved] | Vendor side; self-hosted requires PostgreSQL[^gr-selfhost] | Vendor side, with a dashboard[^so-security] | No server; runs in your workflow[^cca-repo] |
 | Pricing model | Free; you pay your model provider and CI minutes | MIT, no hosted service; model usage runs through your agent CLI[^op-repo] | Free; you pay your LLM provider[^pra-privacy] | Community free (self-hosted or hosted); Teams per developer plus tokens; Enterprise custom[^kd-readme] | Per seat, with usage-based overage; free for public repositories[^cr-pricing] | Paid Copilot plans or licenses; usage in AI credits plus Actions minutes[^gh-ccr] | Usage-based credits, no per-seat fee; free program for qualified open source[^qodo-pricing] | Usage-based credits, no seat fees; free tier for one developer[^gr-pricing] | Per seat; free for public repositories[^so-plans][^so-pricing] | Free action; you pay model usage and Actions minutes[^cca-docs] |
@@ -172,6 +191,9 @@ commit in over a year.
 [^cr-commands]: CodeRabbit commands: <https://docs.coderabbit.ai/guides/commands>
 [^cr-secrets]: CodeRabbit, Betterleaks: <https://docs.coderabbit.ai/tools/betterleaks>
 [^cr-status]: CodeRabbit status check: <https://docs.coderabbit.ai/pr-reviews/status-check>
+[^cr-plans]: CodeRabbit, plans and limits (files per review): <https://docs.coderabbit.ai/management/plans>
+[^cr-tools]: CodeRabbit, tools: <https://docs.coderabbit.ai/tools/>
+[^pra-compress]: PR-Agent, compression strategy: <https://docs.pr-agent.ai/core-abilities/compression_strategy/>
 [^cr-learnings]: CodeRabbit learnings: <https://docs.coderabbit.ai/knowledge-base/learnings>
 [^cr-ide]: CodeRabbit IDE extension: <https://docs.coderabbit.ai/ide/index>
 [^cr-chat]: CodeRabbit chat: <https://docs.coderabbit.ai/guide/chat>

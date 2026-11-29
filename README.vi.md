@@ -168,7 +168,13 @@ vấn đề thật nhưng không nằm trong kịch bản.
 - Chạy hoàn toàn trong CI của bạn, với agent và key của bạn; không nhà cung cấp nào giữ token repo của bạn.
 - Mỗi finding nằm đúng các dòng mà nó trích dẫn, kèm gợi ý sửa một cú nhấp trên GitHub và GitLab.
 - `/reviewloop recheck` trả lời trong từng thread và resolve các thread đã sửa.
-- gitleaks cùng hai agent bảo mật, agent thứ hai kiểm chứng finding của agent thứ nhất.
+- Review bảo mật: gitleaks trên các commit của PR, opengrep với rule của bạn, và hai agent bảo mật, agent thứ hai
+  kiểm chứng finding của agent thứ nhất.
+- PR lớn được chia thành nhóm và review song song; file không vừa được báo là thất bại, không bao giờ bị bỏ qua
+  lặng lẽ.
+- Đọc file SARIF mà build và linter của bạn đã sinh ra, rồi xác nhận các kết quả nằm trên dòng thay đổi.
+- Quality gate loại finding mà diff chứng minh là sai, nhưng không bao giờ loại finding critical hoặc thuộc nhóm
+  được bảo vệ.
 - Tín hiệu cho CI: độ phủ từng file, exit code và SARIF.
 
 | | reviewloop (AGPL-3.0) | OpenPR (MIT) | PR-Agent (MIT) | CodeRabbit | GitHub Copilot code review |
@@ -179,6 +185,8 @@ vấn đề thật nhưng không nằm trong kịch bản.
 | Nền tảng | GitHub, GitLab; Bitbucket bản xem trước | GitHub, GitLab, Bitbucket Cloud | GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Gerrit | GitHub, GitLab, Bitbucket, Azure DevOps | GitHub, Azure DevOps |
 | Kiểm tra lại và resolve thread đã sửa | Có, theo lệnh | Khi review lại, nếu đã bật | Theo dõi finding đã xử lý | Sau khi push | Chưa rõ |
 | Exit code và SARIF | Có | Chưa rõ | Label; SARIF chưa rõ | Status check; SARIF chưa rõ | Chưa rõ |
+| PR lớn | Chia nhóm, không bỏ qua lặng lẽ | Cảnh báo khi quá 30 file | Patch lớn nhất trước, phần còn lại bỏ qua | 150 hoặc 300 file mỗi lần review | Không ghi giới hạn |
+| Đọc kết quả analyzer từ CI của bạn (SARIF) | Có | Không | Chưa rõ | Tự chạy linter của nó | Chưa rõ |
 
 Nguồn (cập nhật đến 2026-11), thêm công cụ khác, những gì reviewloop chưa làm được và khi nào nên chọn công cụ khác:
 [Comparison](docs/comparison.md) (tiếng Anh). "Chưa rõ" nghĩa là tài liệu của nhà cung cấp không nói đến.
