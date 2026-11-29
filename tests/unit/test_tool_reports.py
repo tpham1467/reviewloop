@@ -72,8 +72,8 @@ def test_read_sarif_all_runs_and_default_level():
 
 
 def test_keeps_only_results_on_changed_lines(tmp_path: Path):
-    entry = write(tmp_path, "build.sarif",
-                  sarif(result("src/a.cs", 11), result("src/a.cs", 40), result("other.cs", 1), result("src/a.cs")))  # fmt: skip
+    results = sarif(result("src/a.cs", 11), result("src/a.cs", 40), result("other.cs", 1), result("src/a.cs"))
+    entry = write(tmp_path, "build.sarif", results)
     out = load_tool_reports([entry], tmp_path, DIFFS)
     assert [(r.path, r.line) for r in out.results] == [("src/a.cs", 11)]
     assert out.on_changed == {"build": 1}
