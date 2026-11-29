@@ -1,15 +1,10 @@
 """One isolated agent run, output validation and the repair loop, shared by every agent adapter."""
 
-import contextlib
 import dataclasses
 import json
-import os
 import re
-import signal
-import subprocess
-import tempfile
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
@@ -74,56 +69,6 @@ def _transcript_path(task: AgentTask) -> Path:
     while (logs / f"{task.step}-{n}.jsonl").exists():
         n += 1
     return logs / f"{task.step}-{n}.jsonl"
-
-
-def _kill_group(proc: subprocess.Popen[bytes]) -> None:
-    # The CLI runs in its own session, so its process group holds every child it started.
-    with contextlib.suppress(ProcessLookupError):
-        os.killpg(proc.pid, signal.SIGKILL)
-    proc.wait()
-
-
-def run_cli(task: AgentTask, argv: list[str], env: Mapping[str, str]) -> AgentResult:
-    """Run one agent CLI invocation in the sandbox `task.workdir`, the prompt on stdin, and validate its output.
-
-    Raises `AgentOutputError` (repairable) when the output is missing or invalid, and `AgentStepError` for anything
-    else, including any change in the sandbox besides the output file. Processes the CLI leaves behind are killed.
-    """
-    rel = output_path(task)
-    (task.workdir / rel).unlink(missing_ok=True)
-    transcript = _transcript_path(task)
-    before = snapshot(task.workdir)
-    with transcript.open("wb") as stdout, tempfile.TemporaryFile() as stderr:
-        try:
-            proc = subprocess.Popen(  # noqa: S603
-                argv,
-                cwd=task.workdir,
-                env=dict(env),
-                stdin=subprocess.PIPE,
-                stdout=stdout,
-                stderr=stderr,
-                start_new_session=True,
-            )
-        except FileNotFoundError as exc:
-            raise AgentStepError(f"step '{task.step}': agent CLI {argv[0]} not found") from exc
-        except OSError as exc:
-            raise AgentStepError(f"step '{task.step}': agent CLI {argv[0]} could not start: {exc.strerror}") from exc
-        try:
-            proc.communicate(task.prompt.encode(), timeout=task.timeout_s)
-        except subprocess.TimeoutExpired as exc:
-            raise AgentStepError(f"step '{task.step}': agent timed out after {task.timeout_s}s") from exc
-        finally:
-            _kill_group(proc)
-        stderr.seek(0)
-        # Redact the whole stream before cutting: a cut could split a token or key block so no pattern matches it.
-        err = redact(stderr.read().decode(errors="replace").strip())[-STDERR_TAIL:]
-    try:
-        verify_only_output_changed(before, snapshot(task.workdir), rel, transcript.relative_to(task.workdir))
-    except AgentStepError as exc:
-        raise AgentStepError(f"step '{task.step}': {exc}") from exc
-    if proc.returncode != 0:
-        raise AgentStepError(f"step '{task.step}': agent exited with exit code {proc.returncode}: {err}")
-    return AgentResult(output=read_output(task))
 
 
 Emit = Callable[[object], None]

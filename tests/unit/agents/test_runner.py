@@ -8,6 +8,7 @@ from reviewloop.agents.base import AgentResult, AgentTask
 from reviewloop.agents.claude_code import ClaudeCodeAdapter
 from reviewloop.agents.runner import (
     MAX_PREVIOUS_OUTPUT,
+    STDERR_TAIL,
     AgentOutputError,
     output_path,
     read_output,
@@ -136,18 +137,16 @@ def test_validation_errors_never_echo_output(fake_agent: str, make_task) -> None
     assert "ghp_FAKE_LEAK" not in error_part
 
 
-def test_stderr_redacted_before_tail_cut(make_task) -> None:
-    import sys
-
-    from reviewloop.agents.runner import STDERR_TAIL, run_cli
-
+def test_sdk_error_redacted_before_tail_cut(make_task) -> None:
     token = "ghp_" + "A1b2C3d4E5" * 4
     # The kept tail starts 20 characters before the token's end: cut first, the rest no longer matches a pattern.
     after = STDERR_TAIL - 21
-    script = f"import sys; sys.stderr.write('x' * 300 + {token!r} + ' ' + 'y' * {after}); sys.exit(1)"
 
-    with pytest.raises(AgentStepError, match="exit code 1") as caught:
-        run_cli(make_task(), [sys.executable, "-c", script], {})
+    def boom(emit) -> None:
+        raise RuntimeError("x" * 300 + token + " " + "y" * after)
+
+    with pytest.raises(AgentStepError, match="agent failed") as caught:
+        run_agent_process(make_task(), boom)
 
     message = str(caught.value)
     assert "[redacted]" in message
