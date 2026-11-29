@@ -51,15 +51,20 @@ def test_tool_reports_default_and_valid():
     cfg = load_config("tool_reports:\n  - {name: dotnet-build, path: artifacts/build.sarif}\n")
     assert cfg.tool_reports[0].name == "dotnet-build"
 
-@pytest.mark.parametrize("entry", [
-    "{name: Bad_Name, path: a.sarif}",
-    "{name: x, path: /abs.sarif}",
-    "{name: x, path: ../up.sarif}",
-    "{name: x, path: a/../../b.sarif}",
-])
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "{name: Bad_Name, path: a.sarif}",
+        "{name: x, path: /abs.sarif}",
+        "{name: x, path: ../up.sarif}",
+        "{name: x, path: a/../../b.sarif}",
+    ],
+)
 def test_tool_reports_rejects_bad_entries(entry):
     with pytest.raises(ConfigError):
         load_config(f"tool_reports:\n  - {entry}\n")
+
 
 def test_tool_reports_at_most_ten():
     items = "".join(f"  - {{name: t{i}, path: r{i}.sarif}}\n" for i in range(11))
