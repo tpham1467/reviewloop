@@ -110,3 +110,10 @@ def test_tool_reports_at_most_ten():
     items = "".join(f"  - {{name: t{i}, path: r{i}.sarif}}\n" for i in range(11))
     with pytest.raises(ConfigError, match="tool_reports"):
         load_config("tool_reports:\n" + items)
+
+
+def test_effort_default_and_values():
+    assert load_config("version: 1\n").effort is None
+    assert load_config("effort: medium\n").effort == "medium"
+    with pytest.raises(ConfigError):
+        load_config("effort: max\n")

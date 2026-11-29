@@ -5,22 +5,40 @@ link-free clone, gets a scrubbed environment, and every run is checked to have c
 file (plus the transcript reviewloop writes and the git index that `git diff` refreshes).
 """
 
+import contextlib
 import hashlib
+import importlib
 import os
 import re
 import shlex
 import shutil
+import signal
 import stat
 import subprocess
 import sys
 from collections.abc import Iterable, Mapping
 from fnmatch import fnmatchcase
 from pathlib import Path
+from types import ModuleType
 
 from reviewloop.agents import git_guard
-from reviewloop.errors import AgentStepError, ReviewloopError
+from reviewloop.errors import AgentStepError, ConfigError, ReviewloopError
 
 BASE_ENV = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR")
+# Variables the agent SDKs set on their child for their own protocol. None holds a secret; without them the Claude SDK
+# cannot tell when a run ended and Cursor's backend does not recognise an SDK caller.
+SDK_PROTOCOL_VARS = (
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_AGENT_SDK_VERSION",
+    "CLAUDE_CODE_SDK_READS_SESSION_STATE",
+    "CURSOR_SDK_CLIENT_LANGUAGE",
+    "CURSOR_SDK_PYTHON_VERSION",
+)
+LAUNCHER = "agent-launcher"
+LAUNCHER_ENV = "agent.env"
+# Each launch appends its pid; `setsid` makes it a process-group leader, so the runner can kill the agent and every
+# child it started, which the SDKs do not do on a timeout.
+LAUNCHER_PIDS = "agent.pids"
 GIT_INDEX = ".git/index"
 SKILLS_DIR = Path(__file__).resolve().parent.parent / "skills"
 # Agent configuration a PR can commit: project skills, settings, permissions, hooks, rules, subagents, commands and MCP
@@ -273,6 +291,47 @@ def install_skills(step: str, skills: Iterable[str], dest: Path) -> None:
         if not (source / "SKILL.md").is_file():
             raise AgentStepError(f"step '{step}': unknown skill {skill!r}")
         shutil.copytree(source, dest / skill)
+
+
+def require_sdk(module: str, agent: str, extra: str) -> ModuleType:
+    """Import an agent SDK, which is an optional extra."""
+    try:
+        return importlib.import_module(module)
+    except ImportError as exc:
+        raise ConfigError(f"agent {agent} needs its SDK: pip install 'reviewloop-ai[{extra}]'") from exc
+
+
+def install_env_launcher(home: Path, target: str, env: Mapping[str, str]) -> Path:
+    """Write `home/agent-launcher`, which runs `target` with exactly `env` plus `SDK_PROTOCOL_VARS`.
+
+    Every agent SDK starts its child from the whole parent environment with no way to drop a variable, so the SDK is
+    pointed at this launcher instead of the real binary. `env` goes in a 0600 file the launcher sources, so no
+    credential is on a command line.
+    """
+    env_file = home / LAUNCHER_ENV
+    fd = os.open(env_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as handle:
+        handle.writelines(f"export {key}={shlex.quote(value)}\n" for key, value in env.items())
+    keep = " ".join(f'${{{name}+{name}="${name}"}}' for name in SDK_PROTOCOL_VARS)
+    launcher = home / LAUNCHER
+    launcher.write_text(
+        "#!/bin/sh\n"
+        f"echo $$ >> {shlex.quote(str(home / LAUNCHER_PIDS))}\n"
+        f'exec setsid /usr/bin/env -i {keep} /bin/sh -c \'. "$0"; exec "$@"\' '
+        f'{shlex.quote(str(env_file))} {shlex.quote(target)} "$@"\n'
+    )
+    launcher.chmod(0o700)
+    return launcher
+
+
+def kill_launched(home: Path) -> None:
+    """Kill the process group of every agent the launcher in `home` started."""
+    pids = home / LAUNCHER_PIDS
+    if not pids.exists():
+        return
+    for line in pids.read_text().split():
+        with contextlib.suppress(ProcessLookupError, PermissionError, ValueError):
+            os.killpg(int(line), signal.SIGKILL)
 
 
 def scrub_env(allowed: Iterable[str]) -> dict[str, str]:

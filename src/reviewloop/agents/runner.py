@@ -1,18 +1,21 @@
-"""One isolated CLI run, output validation and the repair loop, shared by every agent adapter."""
+"""One isolated agent run, output validation and the repair loop, shared by every agent adapter."""
 
 import contextlib
+import dataclasses
+import json
 import os
 import re
 import signal
 import subprocess
 import tempfile
-from collections.abc import Mapping
+import threading
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from pydantic import BaseModel, ValidationError
 
 from reviewloop.agents.base import AgentAdapter, AgentResult, AgentTask
-from reviewloop.agents.isolation import snapshot, verify_only_output_changed
+from reviewloop.agents.isolation import kill_launched, snapshot, verify_only_output_changed
 from reviewloop.errors import AgentStepError
 from reviewloop.output.redact import redact
 
@@ -119,6 +122,64 @@ def run_cli(task: AgentTask, argv: list[str], env: Mapping[str, str]) -> AgentRe
         raise AgentStepError(f"step '{task.step}': {exc}") from exc
     if proc.returncode != 0:
         raise AgentStepError(f"step '{task.step}': agent exited with exit code {proc.returncode}: {err}")
+    return AgentResult(output=read_output(task))
+
+
+Emit = Callable[[object], None]
+
+
+def _jsonable(message: object) -> object:
+    if isinstance(message, BaseModel):
+        return message.model_dump(mode="json")
+    if dataclasses.is_dataclass(message) and not isinstance(message, type):
+        return {"type": type(message).__name__, **dataclasses.asdict(message)}
+    return message
+
+
+def run_agent_process(task: AgentTask, session: Callable[[Emit], None], home: Path | None = None) -> AgentResult:
+    """Run one SDK session for `task` in its sandbox and validate the output it leaves.
+
+    `session(emit)` makes the SDK call and passes each SDK message to `emit`, which writes it to the transcript as one
+    JSON line. Agents started by the launcher in `home` are killed when the session ends or times out. Raises
+    `AgentOutputError` (repairable) for missing or invalid output, and `AgentStepError` for anything else.
+    """
+    rel = output_path(task)
+    (task.workdir / rel).unlink(missing_ok=True)
+    transcript = _transcript_path(task)
+    before = snapshot(task.workdir)
+    failure: list[BaseException] = []
+    with transcript.open("w") as log:
+        lock = threading.Lock()
+
+        def emit(message: object) -> None:
+            with lock:
+                log.write(json.dumps(_jsonable(message), default=str) + "\n")
+                log.flush()
+
+        def target() -> None:
+            try:
+                session(emit)
+            except BaseException as exc:  # re-raised on the caller's thread below
+                failure.append(exc)
+
+        worker = threading.Thread(target=target, name=f"agent-{task.step}", daemon=True)
+        worker.start()
+        worker.join(task.timeout_s)
+        timed_out = worker.is_alive()
+        if home is not None:
+            kill_launched(home)
+        if timed_out:
+            # The SDK sees its child die and returns; the thread is a daemon in case it does not.
+            worker.join(5)
+            raise AgentStepError(f"step '{task.step}': agent timed out after {task.timeout_s}s")
+    if failure:
+        # Redact the whole message before cutting: a cut could split a token so no pattern matches it.
+        detail = redact(f"{type(failure[0]).__name__}: {failure[0]}")[-STDERR_TAIL:]
+        raise AgentStepError(f"step '{task.step}': agent failed: {detail}") from failure[0]
+    try:
+        verify_only_output_changed(before, snapshot(task.workdir), rel, transcript.relative_to(task.workdir))
+    except AgentStepError as exc:
+        raise AgentStepError(f"step '{task.step}': {exc}") from exc
     return AgentResult(output=read_output(task))
 
 

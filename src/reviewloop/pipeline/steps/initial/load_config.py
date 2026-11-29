@@ -11,7 +11,7 @@ from reviewloop.trackers.registry import get_tracker
 CONFIG_FILE = ".reviewloop.yml"
 # Set by the GitHub Action and the GitLab component from their inputs (ruling R82).
 CONFIG_PATH_ENV = "REVIEWLOOP_CONFIG_PATH"
-OVERRIDE_ENV = {"agent": "REVIEWLOOP_AGENT", "model": "REVIEWLOOP_MODEL"}
+OVERRIDE_ENV = {"agent": "REVIEWLOOP_AGENT", "model": "REVIEWLOOP_MODEL", "effort": "REVIEWLOOP_EFFORT"}
 
 
 class LoadConfig:

@@ -100,6 +100,7 @@ def run_agent(
         output_schema=schema,
         timeout_s=timeout,
         model=ctx.config.model,
+        effort=ctx.config.effort,
     )
     output = run_with_repair(ctx.agent, task)
     if not isinstance(output, schema):

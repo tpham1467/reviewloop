@@ -6,14 +6,16 @@ import pytest
 
 from reviewloop.agents import isolation
 from reviewloop.agents.isolation import (
+    install_env_launcher,
     is_sha,
     prepare_sandbox,
+    require_sdk,
     scrub_env,
     snapshot,
     strip_checkout_credentials,
     verify_only_output_changed,
 )
-from reviewloop.errors import AgentStepError, ReviewloopError
+from reviewloop.errors import AgentStepError, ConfigError, ReviewloopError
 
 OUTPUT = Path(".reviewloop/out/review.json")
 
@@ -509,3 +511,28 @@ def test_verify_rejects_deleted_file(tmp_path: Path) -> None:
                                            ("-" + "a" * 39, False), ("a" * 41, False)])  # fmt: skip
 def test_is_sha_accepts_only_full_hex_commit_ids(value: str, ok: bool) -> None:
     assert is_sha(value) is ok
+
+
+def test_env_launcher_passes_only_given_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp_secret")
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "sdk-py")
+    env = {"PATH": os.defpath, "HOME": str(tmp_path), "ANTHROPIC_API_KEY": "sk-x"}
+    launcher = install_env_launcher(tmp_path, "/usr/bin/env", env)
+    out = subprocess.run([str(launcher)], capture_output=True, text=True, check=True).stdout  # noqa: S603
+    assert "GITHUB_TOKEN" not in out
+    assert "ANTHROPIC_API_KEY=sk-x" in out
+    assert "CLAUDE_CODE_ENTRYPOINT=sdk-py" in out
+    assert "sk-x" not in launcher.read_text()
+    env_file = next(tmp_path.glob("*.env"))
+    assert env_file.stat().st_mode & 0o777 == 0o600
+
+
+def test_env_launcher_forwards_arguments(tmp_path: Path) -> None:
+    launcher = install_env_launcher(tmp_path, "/bin/echo", {"PATH": os.defpath})
+    out = subprocess.run([str(launcher), "a b", "c"], capture_output=True, text=True, check=True).stdout  # noqa: S603
+    assert out == "a b c\n"
+
+
+def test_require_sdk_missing_names_extra() -> None:
+    with pytest.raises(ConfigError, match=r"pip install 'reviewloop-ai\[nope\]'"):
+        require_sdk("no_such_module_xyz", "nope-agent", "nope")

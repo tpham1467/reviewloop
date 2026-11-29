@@ -1,10 +1,19 @@
+import json
+import time
 from pathlib import Path
 
 import pytest
 
 from reviewloop.agents.base import AgentResult, AgentTask
 from reviewloop.agents.claude_code import ClaudeCodeAdapter
-from reviewloop.agents.runner import MAX_PREVIOUS_OUTPUT, AgentOutputError, output_path, read_output, run_with_repair
+from reviewloop.agents.runner import (
+    MAX_PREVIOUS_OUTPUT,
+    AgentOutputError,
+    output_path,
+    read_output,
+    run_agent_process,
+    run_with_repair,
+)
 from reviewloop.errors import AgentStepError
 
 
@@ -144,3 +153,71 @@ def test_stderr_redacted_before_tail_cut(make_task) -> None:
     assert "[redacted]" in message
     assert "C3d4E5" not in message
     assert message.endswith("y" * after)
+
+
+def _write_ok(task: AgentTask) -> None:
+    (task.workdir / ".reviewloop/out/review.json").write_text('{"message": "ok", "count": 2}')
+
+
+def test_run_agent_process_writes_transcript_and_reads_output(make_task) -> None:
+    task = make_task()
+
+    def session(emit) -> None:
+        emit({"type": "assistant", "text": "hi"})
+        _write_ok(task)
+
+    result = run_agent_process(task, session)
+    assert result.output.count == 2  # type: ignore[attr-defined]
+    lines = (task.workdir / ".reviewloop/logs/review-1.jsonl").read_text().splitlines()
+    assert json.loads(lines[0])["text"] == "hi"
+
+
+def test_run_agent_process_timeout(make_task) -> None:
+    with pytest.raises(AgentStepError, match="timed out after 1s"):
+        run_agent_process(make_task(timeout_s=1), lambda emit: time.sleep(5))
+
+
+def test_run_agent_process_wraps_sdk_errors(make_task) -> None:
+    def boom(emit) -> None:
+        raise RuntimeError("auth failed for sk-ant-api03-" + "s" * 40)
+
+    with pytest.raises(AgentStepError, match="step 'review': agent failed") as exc:
+        run_agent_process(make_task(), boom)
+    assert "s" * 40 not in str(exc.value)
+
+
+def test_run_agent_process_rejects_extra_write(make_task) -> None:
+    task = make_task()
+
+    def session(emit) -> None:
+        (task.workdir / "app.py").write_text("x")
+        _write_ok(task)
+
+    with pytest.raises(AgentStepError, match="changed files outside"):
+        run_agent_process(task, session)
+
+
+def test_run_agent_process_missing_output_is_repairable(make_task) -> None:
+    with pytest.raises(AgentOutputError):
+        run_agent_process(make_task(), lambda emit: None)
+
+
+def test_run_agent_process_timeout_kills_launched_agent(make_task, tmp_path: Path) -> None:
+    import os
+    import subprocess
+
+    from reviewloop.agents.isolation import install_env_launcher
+
+    home = tmp_path / "home"
+    home.mkdir()
+    launcher = install_env_launcher(home, "/bin/sleep", {"PATH": os.defpath})
+    started: list[subprocess.Popen[bytes]] = []
+
+    def session(emit) -> None:
+        proc = subprocess.Popen([str(launcher), "30"])  # noqa: S603
+        started.append(proc)
+        proc.wait()
+
+    with pytest.raises(AgentStepError, match="timed out"):
+        run_agent_process(make_task(timeout_s=1), session, home=home)
+    assert started[0].wait(timeout=5) != 0

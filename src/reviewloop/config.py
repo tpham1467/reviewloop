@@ -56,6 +56,7 @@ class Config(_Strict):
     version: Literal[1] = 1
     agent: Literal["claude-code", "codex", "cursor"] = "claude-code"
     model: str | None = None
+    effort: Literal["low", "medium", "high"] | None = None
     language: str = "en"
     paths: PathsConfig = PathsConfig()
     rules: list[RuleEntry] = []
