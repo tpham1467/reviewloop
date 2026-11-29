@@ -255,7 +255,8 @@ def test_cursor_api_key_not_in_bridge_env(fake_bridge, make_task, monkeypatch):
 ### Task 5: Image, docs
 
 **Files:**
-- Modify: `Dockerfile`, `THIRD_PARTY_NOTICES` (or the image's existing notices file), `docs/agents/cursor.md`, `docs/adr/0002-agent-tool-restriction.md`, `docs/configuration.md` (`effort` row), `README.md` / `README.vi.md` (install line `pip install 'reviewloop-ai[claude]'`), `docs/getting-started/*.md` where the install command appears.
+- Create: `THIRD_PARTY_NOTICES.md` (copied into the image next to `LICENSE`)
+- Modify: `Dockerfile`, `docs/agents/cursor.md`, `docs/adr/0002-agent-tool-restriction.md`, `docs/configuration.md` (`effort` row), and any page that tells users to install the PyPI package (`grep -rn "reviewloop-ai" docs README*`) so it names the extra.
 
 - [ ] **Step 1: Write.** Dockerfile: drop the npm stage for the two CLIs; `uv sync --locked --no-dev --extra all`. Notices: cursor-sdk's licence text. Cursor page: no shell, no git history; experimental; no derived image needed. ADR 0002: a dated note that Cursor now runs without a shell. Configuration: `effort` | unset | `low`, `medium` or `high`; passed to the agent; env `REVIEWLOOP_EFFORT`.
 
