@@ -46,8 +46,9 @@ reviewloop is a job in your own CI. It runs a coding agent (Claude Code) with yo
 the pull request. No server, no account, no telemetry. Live example:
 [reviewloop-demo #3](https://github.com/tpham1467/reviewloop-demo/pull/3).
 
-> **Status:** pre-release. The PyPI package, the image, the `v0` action tag and the GitLab component appear with the
-> first release (`0.1.0`).
+> **Status:** `0.x`, released: [`reviewloop-ai`](https://pypi.org/project/reviewloop-ai/) on PyPI, the image
+> `ghcr.io/tpham1467/reviewloop` and the `v0` action tag. The GitLab CI/CD Catalog listing comes later; until then
+> reference the component by an exact tag.
 
 ## Features
 
