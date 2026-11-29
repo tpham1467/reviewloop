@@ -16,6 +16,8 @@ from reviewloop.sarif_in import read_sarif
 
 log = logging.getLogger("reviewloop.tool_reports")
 
+# Agent input under `.reviewloop/`.
+TOOL_REPORTS_FILE = "tool-reports.json"
 MAX_REPORT_BYTES = 20_000_000
 MAX_TOOL_RESULTS = 200
 _LEVEL_RANK = {"error": 0, "warning": 1, "note": 2}

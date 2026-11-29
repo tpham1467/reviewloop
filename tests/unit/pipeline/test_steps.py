@@ -957,3 +957,41 @@ def test_history_secret_reported_inline_by_agent_is_one_thread(make_ctx, monkeyp
     security_branch.SecurityBranch().run(ctx)
 
     assert [(f.forced, f.line) for f in ctx.security_findings] == [(True, 9), (False, 1)]
+
+
+def _sarif_at(*lines: int) -> str:
+    import json
+
+    loc = lambda n: {"physicalLocation": {"artifactLocation": {"uri": "app.py"}, "region": {"startLine": n}}}  # noqa: E731
+    return json.dumps({"runs": [{"results": [{"ruleId": f"F{n}", "message": {"text": "m"}, "locations": [loc(n)]}
+                                             for n in lines]}]})  # fmt: skip
+
+
+def test_build_context_writes_tool_reports(make_ctx, tmp_path: Path) -> None:
+    import json
+
+    from reviewloop.pipeline.steps.initial.build_context import BuildContext
+
+    source = tmp_path / "checkout"
+    source.mkdir(exist_ok=True)
+    (source / "report.sarif").write_text(_sarif_at(2, 99))
+    ctx = with_diff(make_ctx(source_dir=source))
+    ctx.config = Config.model_validate({"tool_reports": [{"name": "ruff", "path": "report.sarif"}]})
+    ctx.stacks = {"common"}
+    BuildContext().run(ctx)
+    data = json.loads((ctx.sandbox / ".reviewloop" / "tool-reports.json").read_text())
+    assert [(d["tool"], d["line"]) for d in data] == [("ruff", 2)]
+    assert ctx.tool_reports is not None
+    assert ctx.tool_reports.on_changed == {"ruff": 1}
+    # The review group's copies carry the file too.
+    assert (ctx.workdir / "sandbox-overview" / ".reviewloop" / "tool-reports.json").is_file()
+
+
+def test_build_context_without_tool_reports_writes_no_file(make_ctx) -> None:
+    from reviewloop.pipeline.steps.initial.build_context import BuildContext
+
+    ctx = with_diff(make_ctx())
+    ctx.stacks = {"common"}
+    BuildContext().run(ctx)
+    assert not (ctx.sandbox / ".reviewloop" / "tool-reports.json").exists()
+    assert ctx.tool_reports is None

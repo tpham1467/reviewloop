@@ -201,3 +201,34 @@ def test_summary_failed_path_cannot_forge_the_state_marker() -> None:
     s = render_summary("o", [], coverage, STATE, "done")
     assert s.count("<!-- reviewloop:state") == 1
     assert parse_state_marker(s) == STATE
+
+
+def test_tool_summary_line() -> None:
+    from reviewloop.models import Finding
+    from reviewloop.output.summary import tool_summary
+    from reviewloop.tool_reports import ToolReports
+
+    def f(rule: str | None) -> Finding:
+        return Finding(path="a", line=1, severity="low", rule=rule, category="c", text="t", existing_code="x")
+
+    reports = ToolReports(results=[], on_changed={"dotnet-build": 12, "eslint": 3}, dropped=0,
+                          notes=["tool report x: not found"])  # fmt: skip
+    posted = [f("eslint:no-unused-vars"), f("eslint:eqeqeq"), f("CMN-1"), f(None)]
+    assert tool_summary(reports, posted) == (
+        "Tool reports: dotnet-build 12 on changed lines, eslint 3 (2 kept as findings); tool report x: not found"
+    )
+    reports.dropped = 5
+    reports.notes = []
+    assert tool_summary(reports, []) == (
+        "Tool reports: dotnet-build 12 on changed lines, eslint 3; 5 more not sent (limit 200)"
+    )
+
+
+def test_summary_renders_tool_line() -> None:
+    from reviewloop.models import RunState
+    from reviewloop.output.summary import render_summary
+
+    state = RunState(v=1, sha="a", base="b", turn=1, open=[])
+    text = render_summary("ov", [], [], state, "done", tools="Tool reports: ruff 1 on changed lines")
+    assert "Files: Reviewed 0 of 0 files\n\nTool reports: ruff 1 on changed lines" in text
+    assert "Tool reports" not in render_summary("ov", [], [], state, "done")

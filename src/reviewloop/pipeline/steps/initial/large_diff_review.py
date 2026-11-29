@@ -4,11 +4,12 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from reviewloop.diff import FileDiff, changed_lines
 from reviewloop.errors import ReviewloopError
 from reviewloop.models import CoverageStatus, FileCoverage, Finding
-from reviewloop.pipeline.agent import branch_sandbox, copy_sandbox, write_diff
+from reviewloop.pipeline.agent import branch_sandbox, copy_sandbox, write_diff, write_input
 from reviewloop.pipeline.context import RunContext
 from reviewloop.pipeline.failures import failure_reason
 from reviewloop.pipeline.review import review_files
 from reviewloop.pipeline.split import plan_groups
+from reviewloop.tool_reports import TOOL_REPORTS_FILE, results_for, to_json
 
 # Spec 11 starting values: at most 20 groups, at most 5 agent runs at once.
 MAX_GROUPS = 20
@@ -76,6 +77,9 @@ class LargeDiffReview:
         sandbox = branch_sandbox(ctx, _sandbox_name(n))
         shutil.rmtree(sandbox / ".reviewloop" / "diff")
         write_diff(sandbox, files, {})
+        if ctx.tool_reports is not None:
+            own = results_for(ctx.tool_reports.results, {fd.path for fd in files})
+            write_input(sandbox, TOOL_REPORTS_FILE, to_json(own))
 
     @staticmethod
     def _review(ctx: RunContext, n: int, files: list[FileDiff]) -> GroupResult:
