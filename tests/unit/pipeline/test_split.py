@@ -283,3 +283,28 @@ def test_split_runs_in_review_group_with_security_branch(make_ctx, monkeypatch) 
         ("a/1.py", CoverageStatus.REVIEWED),
         ("b/1.py", CoverageStatus.REVIEWED),
     ]
+
+
+def test_group_gets_only_its_files_tool_results(make_ctx, tmp_path) -> None:
+    import json
+
+    source = tmp_path / "checkout"
+    source.mkdir(exist_ok=True)
+    loc = lambda p: {"physicalLocation": {"artifactLocation": {"uri": p}, "region": {"startLine": 1}}}  # noqa: E731
+    log = {"runs": [{"results": [{"ruleId": f"R-{p}", "message": {"text": "m"}, "locations": [loc(p)]}
+                                 for p in ("a/1.py", "b/1.py")]}]}  # fmt: skip
+    (source / "lint.sarif").write_text(json.dumps(log))
+    ctx = make_ctx(source_dir=source)
+    ctx.agent.outputs = defaultdict(lambda: reviewer)
+    ctx.diffs = [fd("a/1.py", 8), fd("b/1.py", 8)]
+    ctx.config = Config.model_validate(
+        {"large_diff_lines": 10, "tool_reports": [{"name": "lint", "path": "lint.sarif"}]}
+    )
+    BuildContext().run(ctx)
+
+    LargeDiffReview().run(ctx)
+
+    workdirs = {t.step: t.workdir for t in ctx.agent.tasks}
+    for n, path in ((1, "a/1.py"), (2, "b/1.py")):
+        data = json.loads((workdirs[f"initial-review-g{n}"] / ".reviewloop" / "tool-reports.json").read_text())
+        assert [d["path"] for d in data] == [path]

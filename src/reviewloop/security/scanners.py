@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from reviewloop.agents.isolation import host_git_env
+from reviewloop.sarif_in import read_sarif
 
 log = logging.getLogger("reviewloop.security")
 
@@ -59,23 +60,10 @@ def _parse_gitleaks(report: Path) -> list[ScanFinding]:
 
 
 def _parse_sarif(report: Path) -> list[ScanFinding]:
-    data: Any = json.loads(report.read_text())
-    results: list[Any] = [r for run in data.get("runs", []) for r in run.get("results", [])]
-    out: list[ScanFinding] = []
-    for result in results:
-        locations: list[Any] = result.get("locations") or []
-        physical: Any = locations[0].get("physicalLocation", {}) if locations else {}
-        out.append(
-            ScanFinding(
-                tool="opengrep",
-                rule=str(result.get("ruleId", "")),
-                path=str(physical.get("artifactLocation", {}).get("uri", "")),
-                line=_as_int(physical.get("region", {}).get("startLine")),
-                message=str(result.get("message", {}).get("text", "")),
-                in_history=False,
-            )
-        )
-    return out
+    return [
+        ScanFinding(tool="opengrep", rule=r.rule, path=r.path, line=r.line, message=r.message, in_history=False)
+        for r in read_sarif(json.loads(report.read_text()))
+    ]
 
 
 def _run(

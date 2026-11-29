@@ -1,5 +1,5 @@
 from reviewloop.models import RunState
-from reviewloop.output.summary import render_summary
+from reviewloop.output.summary import render_summary, tool_summary
 from reviewloop.pipeline.context import RunContext
 from reviewloop.pipeline.engine import StopFlow
 
@@ -18,4 +18,5 @@ class Summary:
         ctx.state = RunState(
             v=1, sha=ctx.pr.head_sha, base=ctx.pr.base_sha, turn=ctx.turn, open=list(dict.fromkeys(open_ids))
         )
-        ctx.vcs.upsert_summary(render_summary(ctx.overview, ctx.findings, ctx.coverage, ctx.state, "done"))
+        tools = tool_summary(ctx.tool_reports, ctx.posted) if ctx.tool_reports is not None else None
+        ctx.vcs.upsert_summary(render_summary(ctx.overview, ctx.findings, ctx.coverage, ctx.state, "done", tools=tools))

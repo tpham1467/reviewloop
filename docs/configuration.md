@@ -31,6 +31,9 @@ suggestions: true
 fail_on: none             # none | critical | high
 large_diff_lines: 3000
 review_drafts: false
+tool_reports:
+  - name: eslint
+    path: eslint.sarif
 ```
 
 ## Keys
@@ -53,6 +56,7 @@ review_drafts: false
 | `fail_on` | `none` | Exit `1` when a finding of an initial review is at or above this severity. A recheck exits `0` or `2` only, unless no earlier review exists and it runs a full review instead |
 | `large_diff_lines` | `3000` | Above this many changed lines the diff is split into groups |
 | `review_drafts` | `false` | Review draft pull requests when they open |
+| `tool_reports` | `[]` | SARIF files your CI wrote, sent to the agent as hints; at most 10. See [Tool reports](#tool-reports) |
 
 ## Excluded files
 
@@ -88,6 +92,96 @@ you provide, from `REVIEWLOOP_OPENGREP_RULES` (a directory of opengrep rule file
 reviewloop runs opengrep with `--config <rules directory> --disable-version-check`, so a scan makes no network call.
 When no rules are present (the variable unset and `/opt/opengrep-rules` missing or empty), opengrep is skipped with one
 log line. reviewloop never runs `--config auto`, which downloads rules on every run.
+
+## Tool reports
+
+reviewloop does not run your build or linters, but it can read what they already wrote. Point `tool_reports` at SARIF
+2.1.0 files in the CI workspace; results on lines the pull request changed go to the code-review agent as hints. The
+agent confirms each one in the code, posts only real problems in its own words, and cites the tool's rule as
+`<name>:<ruleId>`. The summary shows how many results each tool had on changed lines and how many became findings.
+
+```yaml
+tool_reports:
+  - name: dotnet-build          # lowercase letters, digits and dashes
+    path: artifacts/build.sarif # relative to the CI workspace
+  - name: eslint
+    path: eslint.sarif
+```
+
+- The reviewloop job checks out the **target** branch, so do not run the tools there: they would analyse the old
+  code, and building the pull request next to your model key and write token would run its code with your secrets.
+  Run them in a separate job on the pull request head, with no secrets, and pass the SARIF files to the reviewloop
+  job as an artifact (examples below).
+- `path` is relative to the reviewloop job's workspace, where the artifact is downloaded.
+- At most 200 results are sent per run, errors first. A missing, unreadable or over 20 MB file is skipped with a note
+  in the summary; the review still runs.
+- A `path` outside the workspace, absolute or through a symlink, is never read.
+
+| Tool | A command that writes SARIF |
+| --- | --- |
+| .NET (compiler and Roslyn analyzers) | `dotnet build --no-incremental -p:ErrorLog=$PWD/build.sarif%2Cversion=2.1` |
+| ESLint | `npx eslint . -f @microsoft/eslint-formatter-sarif -o eslint.sarif` (install `@microsoft/eslint-formatter-sarif`) |
+| Ruff | `ruff check --output-format sarif --output-file ruff.sarif .` |
+| golangci-lint (v2) | `golangci-lint run --output.sarif.path=golangci.sarif ./...` |
+| PHPStan | `vendor/bin/phpstan analyse --error-format=sarif > phpstan.sarif` (with `jbelien/phpstan-sarif-formatter`) |
+
+A tool without SARIF output can go through a converter in your CI.
+
+GitHub Actions: an analysis job on the pull request head, then the review job downloads its artifact after checkout.
+
+```yaml
+jobs:
+  analyse:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7          # the pull request head, the default for pull_request
+        with:
+          persist-credentials: false
+      - run: npx eslint . -f @microsoft/eslint-formatter-sarif -o eslint.sarif || true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tool-reports
+          path: eslint.sarif
+  review:
+    needs: analyse
+    # Keep the example's condition, prefixed with !cancelled(): on a comment the analyse job is skipped, and a job
+    # whose need was skipped is skipped too unless its condition says otherwise.
+    if: >-
+      !cancelled() && (github.event_name == 'pull_request' || ...)
+    # ... the rest of the reviewloop job from examples/github-workflow.yml; after its checkout step add:
+    steps:
+      - uses: actions/download-artifact@v7
+        if: github.event_name == 'pull_request'
+        with:
+          name: tool-reports
+          path: tool-reports
+```
+
+with `tool_reports: [{name: eslint, path: tool-reports/eslint.sarif}]`. On a `/reviewloop review` comment there is
+no analysis job, and the review runs without tool reports. Pin each action by commit SHA, as the example workflow
+does.
+
+GitLab CI: a job in an earlier stage of the merge request pipeline, whose artifacts the reviewloop job receives.
+
+```yaml
+eslint:
+  stage: build
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - npx eslint . -f @microsoft/eslint-formatter-sarif -o eslint.sarif || true
+  artifacts:
+    paths: [eslint.sarif]
+
+reviewloop:
+  needs: [eslint]
+```
+
+On merged results pipelines the job analyses the merge commit, whose line numbers can differ from the merge request
+head; results on lines that moved may not match.
 
 ## Tracker
 
