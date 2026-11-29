@@ -59,6 +59,8 @@ review lên pull request. Không server, không tài khoản, không telemetry. 
 - **Quality gate** loại finding mà diff chứng minh là sai, không bao giờ loại finding critical hay thuộc nhóm được bảo vệ.
 - **Không bỏ sót im lặng:** mỗi file kết thúc là đã review, bị loại trừ hoặc lỗi; có JSON + SARIF; exit code có thể
   làm job thất bại.
+- **Giải thích kết quả tool của bạn:** trỏ reviewloop tới file SARIF mà build hay linter đã sinh ra; agent xác minh
+  những cảnh báo nằm trên dòng thay đổi.
 - **Agent trong sandbox:** git chỉ đọc, không có token VCS, một output JSON được reviewloop kiểm tra trước khi đăng.
 
 ## Cách hoạt động

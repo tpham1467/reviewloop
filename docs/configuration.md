@@ -31,6 +31,9 @@ suggestions: true
 fail_on: none             # none | critical | high
 large_diff_lines: 3000
 review_drafts: false
+tool_reports:
+  - name: eslint
+    path: eslint.sarif
 ```
 
 ## Keys
@@ -53,6 +56,7 @@ review_drafts: false
 | `fail_on` | `none` | Exit `1` when a finding of an initial review is at or above this severity. A recheck exits `0` or `2` only, unless no earlier review exists and it runs a full review instead |
 | `large_diff_lines` | `3000` | Above this many changed lines the diff is split into groups |
 | `review_drafts` | `false` | Review draft pull requests when they open |
+| `tool_reports` | `[]` | SARIF files your CI wrote, sent to the agent as hints; at most 10. See [Tool reports](#tool-reports) |
 
 ## Excluded files
 
@@ -88,6 +92,37 @@ you provide, from `REVIEWLOOP_OPENGREP_RULES` (a directory of opengrep rule file
 reviewloop runs opengrep with `--config <rules directory> --disable-version-check`, so a scan makes no network call.
 When no rules are present (the variable unset and `/opt/opengrep-rules` missing or empty), opengrep is skipped with one
 log line. reviewloop never runs `--config auto`, which downloads rules on every run.
+
+## Tool reports
+
+reviewloop does not run your build or linters, but it can read what they already wrote. Point `tool_reports` at SARIF
+2.1.0 files in the CI workspace; results on lines the pull request changed go to the code-review agent as hints. The
+agent confirms each one in the code, posts only real problems in its own words, and cites the tool's rule as
+`<name>:<ruleId>`. The summary shows how many results each tool had on changed lines and how many became findings.
+
+```yaml
+tool_reports:
+  - name: dotnet-build          # lowercase letters, digits and dashes
+    path: artifacts/build.sarif # relative to the CI workspace
+  - name: eslint
+    path: eslint.sarif
+```
+
+- Run the tools in an earlier step of the same job, and let that step continue on failure (`continue-on-error: true`,
+  or `|| true`), so their findings do not stop the review.
+- At most 200 results are sent per run, errors first. A missing, unreadable or over 20 MB file is skipped with a note
+  in the summary; the review still runs.
+- A `path` outside the workspace, absolute or through a symlink, is never read.
+
+| Tool | A command that writes SARIF |
+| --- | --- |
+| .NET (compiler and Roslyn analyzers) | `dotnet build --no-incremental -p:ErrorLog=$PWD/build.sarif%2Cversion=2.1` |
+| ESLint | `npx eslint . -f @microsoft/eslint-formatter-sarif -o eslint.sarif` (install `@microsoft/eslint-formatter-sarif`) |
+| Ruff | `ruff check --output-format sarif --output-file ruff.sarif .` |
+| golangci-lint (v2) | `golangci-lint run --output.sarif.path=golangci.sarif ./...` |
+| PHPStan | `vendor/bin/phpstan analyse --error-format=sarif > phpstan.sarif` (with `jbelien/phpstan-sarif-formatter`) |
+
+A tool without SARIF output can go through a converter in your CI.
 
 ## Tracker
 
