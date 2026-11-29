@@ -81,3 +81,32 @@ def test_large_diff_lines_must_be_positive(value: int) -> None:
     with pytest.raises(ConfigError, match="large_diff_lines"):
         load_config(f"large_diff_lines: {value}\n")
     assert load_config("large_diff_lines: 1\n").large_diff_lines == 1
+
+
+def test_tool_reports_default_and_valid():
+    assert load_config("version: 1\n").tool_reports == []
+    cfg = load_config("tool_reports:\n  - {name: dotnet-build, path: artifacts/build.sarif}\n")
+    assert cfg.tool_reports[0].name == "dotnet-build"
+    assert cfg.tool_reports[0].path == "artifacts/build.sarif"
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "{name: Bad_Name, path: a.sarif}",
+        "{name: x, path: /abs.sarif}",
+        "{name: x, path: 'C:\\\\abs.sarif'}",
+        "{name: x, path: ../up.sarif}",
+        "{name: x, path: a/../../b.sarif}",
+        "{name: x, path: ''}",
+    ],
+)
+def test_tool_reports_rejects_bad_entries(entry):
+    with pytest.raises(ConfigError, match="tool_reports"):
+        load_config(f"tool_reports:\n  - {entry}\n")
+
+
+def test_tool_reports_at_most_ten():
+    items = "".join(f"  - {{name: t{i}, path: r{i}.sarif}}\n" for i in range(11))
+    with pytest.raises(ConfigError, match="tool_reports"):
+        load_config("tool_reports:\n" + items)
