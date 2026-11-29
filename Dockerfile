@@ -1,10 +1,9 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
-# reviewloop CI image: reviewloop, git, gitleaks, opengrep, Node 22, Claude Code and Codex.
-# Every external input is pinned: base images by digest, binaries by sha256, npm packages by exact version.
-# The Cursor CLI is not included: see docs/agents/cursor.md for a derived image.
+# reviewloop CI image: reviewloop with the Claude Code, Codex and Cursor SDKs (each bundles its agent runtime), git,
+# gitleaks and opengrep. Every external input is pinned: base images by digest, binaries by sha256, Python packages by
+# uv.lock. Third-party licences: THIRD_PARTY_NOTICES.md.
 
 ARG PYTHON_IMAGE=python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b
-ARG NODE_IMAGE=node:22.23.5-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.11.19@sha256:b46b03ddfcfbf8f547af7e9eaefdf8a39c8cebcba7c98858d3162bd28cf536f6
 ARG TARGETARCH
 
@@ -28,14 +27,7 @@ RUN mkdir /out \
     && tar -xzf /tmp/gitleaks.tar.gz -C /out gitleaks \
     && install -m 0755 /tmp/opengrep /out/opengrep
 
-# Agent CLIs. The Claude Code postinstall picks the native binary for this platform.
-FROM ${NODE_IMAGE} AS agents
-RUN npm install --global --prefix /opt/agents --no-fund --no-audit \
-        @anthropic-ai/claude-code@2.1.332 \
-        @openai/codex@0.172.0 \
-    && npm cache clean --force
-
-# reviewloop and its locked dependencies, installed from the build context.
+# reviewloop, its locked dependencies and the three agent SDKs (extra `all`), installed from the build context.
 FROM ${PYTHON_IMAGE} AS app
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_PROJECT_ENVIRONMENT=/opt/reviewloop \
@@ -45,15 +37,15 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/reviewloop \
 WORKDIR /src
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --no-install-project
-COPY README.md LICENSE ./
+    uv sync --locked --no-dev --extra all --no-install-project
+COPY README.md LICENSE THIRD_PARTY_NOTICES.md ./
 COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --no-editable
+    uv sync --locked --no-dev --extra all --no-editable
 
 FROM ${PYTHON_IMAGE}
 LABEL org.opencontainers.image.title="reviewloop" \
-      org.opencontainers.image.description="AI code review in your own CI with your own agent CLI" \
+      org.opencontainers.image.description="AI code review in your own CI with your own agent" \
       org.opencontainers.image.source="https://github.com/tpham1467/reviewloop" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 
@@ -66,13 +58,12 @@ RUN apt-get update \
     && chmod 1777 /home/reviewloop
 
 COPY --from=tools /out/ /usr/local/bin/
-COPY --from=agents /usr/local/bin/node /usr/local/bin/node
-COPY --from=agents /opt/agents /opt/agents
 COPY --from=app /opt/reviewloop /opt/reviewloop
+COPY --from=app /src/LICENSE /src/THIRD_PARTY_NOTICES.md /usr/share/doc/reviewloop/
 
 # Runs as uid 1001. reviewloop runs git with global and system config disabled and trusts exactly the CI checkout
 # path through safe.directory, never `*` and never the agent sandbox. See docs/faq.md.
-ENV PATH=/opt/reviewloop/bin:/opt/agents/bin:${PATH} \
+ENV PATH=/opt/reviewloop/bin:${PATH} \
     HOME=/home/reviewloop \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1

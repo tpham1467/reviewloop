@@ -11,7 +11,7 @@ inputs:
     required: false
     default: claude-code
   model:
-    description: Model name passed to the agent CLI as is. Empty uses the CLI default or `model` in .reviewloop.yml.
+    description: Model name passed to the agent as is. Empty uses the agent default or `model` in .reviewloop.yml.
     required: false
     default: ""
   config-path:

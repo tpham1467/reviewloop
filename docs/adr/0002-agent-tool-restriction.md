@@ -1,6 +1,31 @@
 # ADR 0002: Restricting the Codex and Cursor CLIs to the review tool set
 
-Status: accepted (milestone 1). Date: 2026-11-28.
+Status: accepted (milestone 1). Date: 2026-11-28. Updated 2026-11-29: the agents run through their SDKs (below).
+
+## Update 2026-11-29: agent SDKs
+
+The three adapters now drive their agents through the official Python SDKs (`claude-agent-sdk`, `openai-codex`,
+`cursor-sdk`; design: `docs/specs/2026-11-29-agent-sdks-design.md`). The isolation list in Context still holds, with
+these changes. The sections after this one describe the CLI-era adapters and are kept as the record of why Codex and
+Cursor are experimental.
+
+- Every SDK starts its child process from the whole parent environment. Each adapter points the SDK at an env-clearing
+  launcher in the throwaway HOME (`install_env_launcher`), so the child sees only the adapter's scrubbed environment
+  plus the SDKs' own non-secret protocol variables. Credentials are in a 0600 env file the launcher sources, never in
+  argv. The launcher starts the agent in its own process group; reviewloop kills that group after each run and on
+  timeout.
+- Codex: `codex app-server` instead of `codex exec`. Same `-c` overrides, plus `features.*=false` for the browser,
+  computer-use, image, plugin and MCP-install tools the app server enables by default. The thread uses
+  `ApprovalMode.deny_all` (the SDK default `auto_review` would override `approval_policy="never"`), the read-only
+  sandbox and `ephemeral`. `OPENAI_API_KEY` goes over the RPC (`account/login/start`) with
+  `cli_auth_credentials_store="ephemeral"`: the app server does not read `CODEX_API_KEY`, and the key is in neither the
+  environment nor a file. `--ignore-user-config` and `--ignore-rules` have no app-server equivalent; the throwaway
+  HOME has no user config or rules to ignore. reviewloop writes the final message to the output file.
+- Cursor now runs without a shell. The SDK takes whole tool names only and ignores the `cli.json` allow and deny
+  rules, so it cannot hold a shell to the four git commands. The agent gets `read`, `grep`, `glob` and `ls` only (no
+  shell, no edit, no web, no MCP); `CURSOR_API_KEY` goes over the RPC. Cursor therefore reviews without git history,
+  and the shell-matcher bypasses described below no longer apply. It stays experimental: with its sandbox off, its
+  read tools still open absolute paths outside the copy. reviewloop writes the final message to the output file.
 
 ## Context
 

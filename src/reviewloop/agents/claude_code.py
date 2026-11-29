@@ -16,6 +16,7 @@ The SDK starts its bundled CLI from the whole parent environment, so it is point
 The real-CLI smoke run must confirm that `/usr/bin/git diff a /abs/x` is refused (git by path skips the guard).
 """
 
+import contextlib
 import json
 import os
 import shlex
@@ -180,12 +181,15 @@ class ClaudeCodeAdapter:
 
             def session(emit: Emit) -> None:
                 async def drive() -> None:
-                    async for message in sdk.query(prompt=task.prompt, options=options):
-                        emit(message)
-                        # A process the agent left running can hold the CLI's stdout open, so the stream would not
-                        # end; the result is the last message that matters, and leftovers are killed afterwards.
-                        if isinstance(message, sdk.ResultMessage):
-                            break
+                    # Closed here, inside the loop: left to garbage collection after the break, the SDK's generator
+                    # is closed while still running and logs a RuntimeError.
+                    async with contextlib.aclosing(sdk.query(prompt=task.prompt, options=options)) as messages:
+                        async for message in messages:
+                            emit(message)
+                            # A process the agent left running can hold the CLI's stdout open, so the stream would not
+                            # end; the result is the last message that matters, and leftovers are killed afterwards.
+                            if isinstance(message, sdk.ResultMessage):
+                                break
 
                 _run_async(drive)
 

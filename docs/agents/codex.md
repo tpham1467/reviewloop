@@ -10,13 +10,15 @@ to the working copy. Writes, network and the post-run snapshot check still hold.
 ```yaml
 # .reviewloop.yml
 agent: codex
-model: gpt-5-codex   # optional, passed to `codex exec --model` as is
+model: gpt-5-codex   # optional, passed to Codex as is
+effort: medium       # optional: low, medium or high
 ```
 
 and set `REVIEWLOOP_EXPERIMENTAL_AGENTS=1` as a CI variable. Without it the run fails with a configuration error naming
 the variable. On GitHub, also pass `agent: codex` to the action or set it in the step's `env`.
 
-The image ships `@openai/codex` at an exact version.
+reviewloop drives Codex through OpenAI's `openai-codex` SDK, which runs `codex app-server` from the pinned
+`openai-codex-cli-bin` runtime. The image ships both; outside the image, install `pip install 'reviewloop-ai[codex]'`.
 
 ## Credentials
 
@@ -25,7 +27,8 @@ The image ships `@openai/codex` at an exact version.
 | `OPENAI_API_KEY` | OpenAI API key. Recommended for teams |
 | `CODEX_AUTH_JSON` | The full contents of `~/.codex/auth.json` from a ChatGPT login. One person's own repositories only |
 
-Only one model credential reaches the Codex process; commands Codex runs get `PATH` and `HOME` only.
+No credential is in the Codex process's environment: `OPENAI_API_KEY` is handed over the SDK's RPC and kept in
+memory, `CODEX_AUTH_JSON` is written to the throwaway `HOME`. Commands Codex runs get `PATH` and `HOME` only.
 
 !!! warning "`auth.json` refresh tokens rotate"
     `CODEX_AUTH_JSON` holds a refresh token. Codex rotates it when it refreshes the session, and reviewloop writes the

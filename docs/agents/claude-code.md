@@ -1,7 +1,8 @@
 # Claude Code
 
-Claude Code is the supported agent in milestone 1 and the default (`agent: claude-code`). The image ships
-`@anthropic-ai/claude-code` at an exact version.
+Claude Code is the supported agent in milestone 1 and the default (`agent: claude-code`). reviewloop drives it through
+Anthropic's `claude-agent-sdk`, which bundles the Claude Code CLI; the image ships it at an exact version. Outside the
+image, install `pip install 'reviewloop-ai[claude]'`.
 
 ## Credentials
 
@@ -50,8 +51,9 @@ GitLab supports the same pattern with `id_tokens:` and your cloud's web identity
 
 ## Model
 
-`model:` in `.reviewloop.yml` (or the action/component `model` input) is passed to `claude --model` as is: an alias
-such as `sonnet` or `opus`, or a full model name. Empty uses the CLI default.
+`model:` in `.reviewloop.yml` (or the action/component `model` input) is passed to Claude Code as is: an alias such as
+`sonnet` or `opus`, or a full model name. Empty uses the CLI default. `effort:` (`low`, `medium`, `high`, or
+`REVIEWLOOP_EFFORT`) sets Claude Code's reasoning effort; empty uses its default.
 
 ## What the agent can do
 
