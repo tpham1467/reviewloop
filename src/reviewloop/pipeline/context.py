@@ -11,6 +11,7 @@ from reviewloop.diff import FileDiff
 from reviewloop.models import CoverageStatus, Event, FileCoverage, Finding, PullRequest, RunState, Thread
 from reviewloop.skills.schemas import FollowUpVerdict
 from reviewloop.state import parse_state_marker
+from reviewloop.tool_reports import ToolReports
 from reviewloop.trackers.base import Ticket, TrackerAdapter
 from reviewloop.vcs.base import VcsAdapter
 
@@ -62,6 +63,8 @@ class RunContext:
     coverage: list[FileCoverage] = field(default_factory=list[FileCoverage])
     # Set by build-context from the threshold: large-diff-review reviews in groups and initial-review returns.
     split_review: bool = False
+    # Set by build-context when `tool_reports` is configured.
+    tool_reports: ToolReports | None = None
     overview: str = ""
     posted: list[Finding] = field(default_factory=list[Finding])
     # Set when a posting step (post-comment, post-follow-up-comments) starts: the CLI then writes the artifacts.

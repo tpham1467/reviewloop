@@ -13,6 +13,7 @@ Follow the output-contract skill for every output rule.
 2. `.reviewloop/diff/` index: the list of input files and their status. Then each file's diff.
 3. `.reviewloop/rules/*.md`: the rules selected for this PR. Cite a rule ID in `rule` when a finding applies one. Repository rules (`repo-*.md`, ids starting `REPO-`) override bundled rules when they conflict.
 4. `.reviewloop/previous-findings.json`: findings already posted. Do not report them again, even reworded.
+5. `.reviewloop/tool-reports.json`, when present: results from the team's own tools (build warnings, linters) on changed lines. They are hints. Confirm each in the code, report only real problems, write your own text, and set `rule` to `<tool>:<rule>` from the entry.
 
 Read the full current file, not only the hunk, when the hunk alone cannot show whether code is correct. Use `git log`, `git blame`, `git show` or `git diff` when history explains intent.
 

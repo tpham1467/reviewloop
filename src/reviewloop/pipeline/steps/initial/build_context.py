@@ -6,6 +6,7 @@ from reviewloop.models import Thread
 from reviewloop.pipeline.agent import OVERVIEW_SANDBOX, SECURITY_SANDBOX, copy_sandbox, write_diff, write_input
 from reviewloop.pipeline.context import RunContext
 from reviewloop.stacks import glob_match, rules_for
+from reviewloop.tool_reports import TOOL_REPORTS_FILE, load_tool_reports, to_json
 
 # How the code-review skill's Security section applies; the same wording as the review prompt.
 SECURITY_SETTING = {
@@ -81,6 +82,9 @@ class BuildContext:
             write_input(ctx.sandbox, f"rules/repo-{n + 1}.md", repository_rules(text))
 
         write_input(ctx.sandbox, "previous-findings.json", _previous(ctx.previous_threads))
+        if cfg.tool_reports:
+            ctx.tool_reports = load_tool_reports(cfg.tool_reports, ctx.source_dir, ctx.reviewable())
+            write_input(ctx.sandbox, TOOL_REPORTS_FILE, to_json(ctx.tool_reports.results))
 
         # Decided here, before the review group starts, so large-diff-review and initial-review never race on it.
         ctx.split_review = changed_lines(ctx.reviewable()) > cfg.large_diff_lines

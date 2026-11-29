@@ -56,6 +56,8 @@ the pull request. No server, no account, no telemetry. Live example:
 - **Security branch:** gitleaks and opengrep, then a security agent and an independent verify pass.
 - **Quality gate** drops findings the diff disproves, never critical or protected-category ones.
 - **No silent skips:** every file ends reviewed, excluded or failed; JSON + SARIF; exit code can fail the job.
+- **Your tools' results, explained:** point reviewloop at the SARIF your build or linters already write; the agent
+  confirms the ones on changed lines.
 - **Sandboxed agent:** read-only git, no VCS token, one JSON output that reviewloop validates before posting.
 
 ## How it works

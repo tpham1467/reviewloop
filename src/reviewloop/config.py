@@ -1,7 +1,8 @@
+import re
 from typing import Any, Literal, cast
 
 import yaml
-from pydantic import BaseModel, ConfigDict, PositiveInt, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, ValidationError, field_validator
 
 from reviewloop.errors import ConfigError
 
@@ -33,6 +34,24 @@ class SecurityConfig(_Strict):
     scanners: list[str] = ["opengrep", "gitleaks"]
 
 
+_WINDOWS_ABSOLUTE = re.compile(r"^[A-Za-z]:[\\/]")
+
+
+class ToolReport(_Strict):
+    """A SARIF file the team's CI wrote; read from the workspace, results go to the agent as hints."""
+
+    name: str = Field(pattern=r"^[a-z0-9-]+$")
+    path: str
+
+    @field_validator("path")
+    @classmethod
+    def _relative_inside(cls, value: str) -> str:
+        parts = value.replace("\\", "/").split("/")
+        if not value or value.startswith(("/", "\\")) or _WINDOWS_ABSOLUTE.match(value) or ".." in parts:
+            raise ValueError("must be a relative path inside the workspace")
+        return value
+
+
 class Config(_Strict):
     version: Literal[1] = 1
     agent: Literal["claude-code", "codex", "cursor"] = "claude-code"
@@ -46,6 +65,7 @@ class Config(_Strict):
     fail_on: Literal["none", "critical", "high"] = "none"
     large_diff_lines: PositiveInt = 3000
     review_drafts: bool = False
+    tool_reports: list[ToolReport] = Field(default=[], max_length=10)
 
 
 def _check_secret_keys(node: object, path: str = "") -> None:
