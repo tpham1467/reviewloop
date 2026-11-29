@@ -19,11 +19,22 @@ def _as_int(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
+def _silenced(result: Any) -> bool:
+    """A result the team suppressed (a suppression not rejected), one that passed, or one with level "none"."""
+    suppressions: list[Any] = result.get("suppressions") or []
+    if any(s.get("status") != "rejected" for s in suppressions):
+        return True
+    return result.get("kind", "fail") != "fail" or result.get("level") == "none"
+
+
 def read_sarif(data: Any) -> list[SarifResult]:
-    """Raises AttributeError or TypeError on a log that is not SARIF-shaped; callers treat that as unreadable."""
+    """Raises AttributeError, TypeError or LookupError on a log that is not SARIF-shaped; callers treat that as
+    unreadable. Suppressed, passed and level-"none" results are left out."""
     out: list[SarifResult] = []
     for run in data.get("runs", []):
         for result in run.get("results", []):
+            if _silenced(result):
+                continue
             locations: list[Any] = result.get("locations") or []
             physical: Any = locations[0].get("physicalLocation", {}) if locations else {}
             region: Any = physical.get("region", {})

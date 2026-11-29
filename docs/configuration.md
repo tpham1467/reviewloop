@@ -108,8 +108,11 @@ tool_reports:
     path: eslint.sarif
 ```
 
-- Run the tools in an earlier step of the same job, and let that step continue on failure (`continue-on-error: true`,
-  or `|| true`), so their findings do not stop the review.
+- The reviewloop job checks out the **target** branch, so do not run the tools there: they would analyse the old
+  code, and building the pull request next to your model key and write token would run its code with your secrets.
+  Run them in a separate job on the pull request head, with no secrets, and pass the SARIF files to the reviewloop
+  job as an artifact (examples below).
+- `path` is relative to the reviewloop job's workspace, where the artifact is downloaded.
 - At most 200 results are sent per run, errors first. A missing, unreadable or over 20 MB file is skipped with a note
   in the summary; the review still runs.
 - A `path` outside the workspace, absolute or through a symlink, is never read.
@@ -123,6 +126,62 @@ tool_reports:
 | PHPStan | `vendor/bin/phpstan analyse --error-format=sarif > phpstan.sarif` (with `jbelien/phpstan-sarif-formatter`) |
 
 A tool without SARIF output can go through a converter in your CI.
+
+GitHub Actions: an analysis job on the pull request head, then the review job downloads its artifact after checkout.
+
+```yaml
+jobs:
+  analyse:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7          # the pull request head, the default for pull_request
+        with:
+          persist-credentials: false
+      - run: npx eslint . -f @microsoft/eslint-formatter-sarif -o eslint.sarif || true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tool-reports
+          path: eslint.sarif
+  review:
+    needs: analyse
+    # Keep the example's condition, prefixed with !cancelled(): on a comment the analyse job is skipped, and a job
+    # whose need was skipped is skipped too unless its condition says otherwise.
+    if: >-
+      !cancelled() && (github.event_name == 'pull_request' || ...)
+    # ... the rest of the reviewloop job from examples/github-workflow.yml; after its checkout step add:
+    steps:
+      - uses: actions/download-artifact@v7
+        if: github.event_name == 'pull_request'
+        with:
+          name: tool-reports
+          path: tool-reports
+```
+
+with `tool_reports: [{name: eslint, path: tool-reports/eslint.sarif}]`. On a `/reviewloop review` comment there is
+no analysis job, and the review runs without tool reports. Pin each action by commit SHA, as the example workflow
+does.
+
+GitLab CI: a job in an earlier stage of the merge request pipeline, whose artifacts the reviewloop job receives.
+
+```yaml
+eslint:
+  stage: build
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - npx eslint . -f @microsoft/eslint-formatter-sarif -o eslint.sarif || true
+  artifacts:
+    paths: [eslint.sarif]
+
+reviewloop:
+  needs: [eslint]
+```
+
+On merged results pipelines the job analyses the merge commit, whose line numbers can differ from the merge request
+head; results on lines that moved may not match.
 
 ## Tracker
 

@@ -64,16 +64,21 @@ def _repo_path(uri: str, workspace: Path) -> str | None:
 def _read(entry: ToolReport, workspace: Path) -> list[ToolResult] | str:
     """The report's results, or the reason it was skipped."""
     root = workspace.resolve()
-    target = (root / entry.path).resolve()
-    if not target.is_relative_to(root):
-        return "outside the workspace"
-    if not target.is_file():
-        return "not found"
-    if target.stat().st_size > MAX_REPORT_BYTES:
-        return "too large"
     try:
-        raw = read_sarif(json.loads(target.read_text(encoding="utf-8", errors="replace")))
-    except (ValueError, AttributeError, TypeError):
+        target = (root / entry.path).resolve()
+        if not target.is_relative_to(root):
+            return "outside the workspace"
+        if not target.is_file():
+            return "not found"
+        if target.stat().st_size > MAX_REPORT_BYTES:
+            return "too large"
+        # utf-8-sig: Windows tools and PowerShell redirection often write a byte order mark.
+        text = target.read_text(encoding="utf-8-sig", errors="replace")
+    except (OSError, RuntimeError):
+        return "not readable"
+    try:
+        raw = read_sarif(json.loads(text))
+    except (ValueError, AttributeError, TypeError, LookupError, RecursionError):
         return "not valid SARIF"
     out: list[ToolResult] = []
     for r in raw:

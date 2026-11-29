@@ -172,3 +172,47 @@ def test_to_json_fields():
     assert json.loads(to_json([_tr("a")])) == [
         {"tool": "t", "rule": "R", "level": "warning", "path": "a", "line": 1, "end_line": 1, "message": "m"}
     ]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "[" * 200_000,
+        json.dumps({"runs": [{"results": [{"ruleId": "R", "locations": {"x": 1}}]}]}),
+        json.dumps({"runs": [{"results": [{"ruleId": "R", "locations": [7]}]}]}),
+    ],
+)
+def test_malformed_report_is_a_note_not_a_crash(tmp_path: Path, content: str):
+    entry = write(tmp_path, "m.sarif", content)
+    out = load_tool_reports([entry], tmp_path, DIFFS)
+    assert out.notes == ["tool report m: not valid SARIF"]
+    assert out.results == []
+
+
+def test_unreadable_and_symlink_loop_are_notes(tmp_path: Path):
+    locked = write(tmp_path, "locked.sarif", sarif(result("src/a.cs", 11)))
+    (tmp_path / "locked.sarif").chmod(0)
+    (tmp_path / "loop.sarif").symlink_to(tmp_path / "loop.sarif")
+    try:
+        out = load_tool_reports([locked, ToolReport(name="loop", path="loop.sarif")], tmp_path, DIFFS)
+    finally:
+        (tmp_path / "locked.sarif").chmod(0o644)
+    assert out.notes == ["tool report locked: not readable", "tool report loop: not readable"]
+
+
+def test_utf8_bom_is_accepted(tmp_path: Path):
+    path = tmp_path / "bom.sarif"
+    path.write_bytes(b"\xef\xbb\xbf" + json.dumps(sarif(result("src/a.cs", 11))).encode())
+    out = load_tool_reports([ToolReport(name="bom", path="bom.sarif")], tmp_path, DIFFS)
+    assert [r.line for r in out.results] == [11]
+    assert out.notes == []
+
+
+def test_suppressed_and_level_none_results_are_skipped(tmp_path: Path):
+    suppressed = result("src/a.cs", 10, rule="S1") | {"suppressions": [{"kind": "inSource"}]}
+    rejected = result("src/a.cs", 11, rule="S2") | {"suppressions": [{"kind": "inSource", "status": "rejected"}]}
+    passed = result("src/a.cs", 12, rule="S3") | {"kind": "pass"}
+    silent = result("src/a.cs", 12, level="none", rule="S4")
+    entry = write(tmp_path, "s.sarif", sarif(suppressed, rejected, passed, silent, result("src/a.cs", 12, rule="S5")))
+    out = load_tool_reports([entry], tmp_path, DIFFS)
+    assert sorted(r.rule for r in out.results) == ["S2", "S5"]
