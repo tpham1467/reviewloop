@@ -10,6 +10,11 @@ from reviewloop.errors import AgentStepError, ConfigError
 CREDENTIAL_PREFIXES = ("ANTHROPIC_", "CLAUDE_CODE_", "AWS_", "CLOUD_ML_", "GOOGLE_", "OPENAI_", "CODEX_", "CURSOR_")
 
 
+# Adapters whose agent process the fake agent can stand in for. Cursor's bridge speaks Connect RPC and has no shell
+# (so no git guard); tests/unit/agents/test_cursor.py covers its environment and output with a fake SDK.
+PROCESS_ADAPTERS = ("claude-code", "codex")
+
+
 class EnvDump(BaseModel):
     env: list[str]
     home: str
@@ -21,7 +26,7 @@ def test_registry_has_every_milestone_1_agent() -> None:
     assert sorted(ADAPTERS) == ["claude-code", "codex", "cursor"]
 
 
-@pytest.mark.parametrize("name", sorted(ADAPTERS))
+@pytest.mark.parametrize("name", PROCESS_ADAPTERS)
 def test_adapter_contract(fake_agent: str, name: str, make_task, monkeypatch: pytest.MonkeyPatch) -> None:
     for var in list(os.environ):
         if var.startswith(CREDENTIAL_PREFIXES):
@@ -42,7 +47,7 @@ def test_adapter_contract(fake_agent: str, name: str, make_task, monkeypatch: py
         fake.run(make_task(mode="extra_write", extra_path="src-planted.txt"))
 
 
-@pytest.mark.parametrize("name", sorted(ADAPTERS))
+@pytest.mark.parametrize("name", PROCESS_ADAPTERS)
 def test_adapter_contract_env_has_no_vcs_tokens(
     fake_agent: str, name: str, make_task, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -61,11 +66,24 @@ def test_adapter_contract_env_has_no_vcs_tokens(
     assert dump.path.split(os.pathsep)[0] == str(Path(dump.home) / "bin")
 
 
-@pytest.mark.parametrize("name", sorted(ADAPTERS))
+@pytest.mark.parametrize("name", PROCESS_ADAPTERS)
 def test_adapter_contract_git_is_the_wrapper(fake_agent: str, name: str, make_task) -> None:
     result = ADAPTERS[name](binary=fake_agent).run(make_task(mode="git"))
 
     assert result.output.model_dump() == {"message": "reviewloop: git option not allowed: --version", "count": 2}
+
+
+def test_every_adapter_needs_a_credential(monkeypatch: pytest.MonkeyPatch) -> None:
+    for var in list(os.environ):
+        if var.startswith(CREDENTIAL_PREFIXES):
+            monkeypatch.delenv(var)
+    monkeypatch.setenv(EXPERIMENTAL_ENV, "1")
+
+    for name in ADAPTERS:
+        adapter = get_adapter(name)
+        assert adapter.name == name
+        with pytest.raises(AgentStepError):
+            adapter.check_auth()
 
 
 def test_get_adapter_unknown_name() -> None:

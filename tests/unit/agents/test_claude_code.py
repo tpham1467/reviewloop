@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -10,7 +11,7 @@ from pydantic import BaseModel
 
 from reviewloop.agents import isolation
 from reviewloop.agents.claude_code import ClaudeCodeAdapter
-from reviewloop.errors import AgentStepError
+from reviewloop.errors import AgentStepError, ConfigError
 
 
 def _clear_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -33,63 +34,78 @@ class SettingsDump(BaseModel):
     settings: dict[str, Any]
 
 
-def _arg(argv: list[str], flag: str) -> str:
-    return argv[argv.index(flag) + 1]
+def _options(make_task, tmp_path: Path, **update: object):
+    task = make_task(step="review").model_copy(update=update)
+    return ClaudeCodeAdapter().options(task, tmp_path / "agent-launcher")
 
 
-def test_claude_code_args_allowlist(make_task) -> None:
-    task = make_task(step="review")
+def test_options_keep_tool_limits(make_task, tmp_path: Path) -> None:
+    o = _options(make_task, tmp_path)
 
-    argv = ClaudeCodeAdapter().command(task)
-
-    assert argv[:2] == ["claude", "-p"]
-    assert "Review the change." not in argv
-    assert _arg(argv, "--output-format") == "stream-json"
-    assert "--verbose" in argv
-    assert _arg(argv, "--allowedTools") == (
-        "Read,Grep,Glob,Skill,Bash(git log:*),Bash(git blame:*),Bash(git show:*),Bash(git diff:*),"
-        "Edit(.reviewloop/out/review.json)"
-    )
-    assert _arg(argv, "--tools") == "Read,Grep,Glob,Skill,Bash,Write"
-    disallowed = _arg(argv, "--disallowedTools").split(",")
-    assert {"NotebookEdit", "WebFetch", "WebSearch", "Bash(*$*)", "Bash(*--output*)", "Read(//proc/**)"} <= set(
-        disallowed
-    )
+    assert o.allowed_tools == [
+        "Read", "Grep", "Glob", "Skill", "Bash(git log:*)", "Bash(git blame:*)", "Bash(git show:*)",
+        "Bash(git diff:*)", "Edit(.reviewloop/out/review.json)",
+    ]  # fmt: skip
+    assert o.tools == ["Read", "Grep", "Glob", "Skill", "Bash", "Write"]
+    disallowed = set(o.disallowed_tools)
+    assert {"NotebookEdit", "WebFetch", "WebSearch", "Bash(*$*)", "Bash(*--output*)", "Read(//proc/**)"} <= disallowed
     # git options that read a file outside the repository, and /proc where the model credential lives.
-    assert {"Bash(*--no-index*)", "Bash(*--contents*)", "Bash(*/proc/*)"} <= set(disallowed)
-    # git blame options that read a named file (through a committed link before the copy dropped links),
-    # and the implicit no-index form of git diff.
+    assert {"Bash(*--no-index*)", "Bash(*--contents*)", "Bash(*/proc/*)"} <= disallowed
     assert {
         "Bash(git blame*-S*)",
         "Bash(git blame*--conte*)",
         "Bash(git blame*--con*)",
         "Bash(git blame*--ignore-rev*)",
         "Bash(git diff*/dev/null*)",
-    } <= set(disallowed)
+    } <= disallowed
     # A bare Edit deny would also block the Write tool, which the agent needs for its output file.
     assert "Edit" not in disallowed
-    assert _arg(argv, "--permission-mode") == "dontAsk"
-    assert _arg(argv, "--setting-sources") == "user"
-    assert "--strict-mcp-config" in argv
+    assert o.permission_mode == "dontAsk"
+    assert o.setting_sources == ["user"]
+    assert o.strict_mcp_config is True
+    assert o.system_prompt == {"type": "preset", "preset": "claude_code"}
+    assert o.extra_args == {"no-session-persistence": None}
+    assert o.cli_path == tmp_path / "agent-launcher"
+    assert o.cwd == make_task().workdir
+    assert o.model is None
+    assert o.effort is None
+
+
+def test_options_pass_model_and_effort(make_task, tmp_path: Path) -> None:
+    o = _options(make_task, tmp_path, model="sonnet", effort="medium")
+
+    assert (o.model, o.effort) == ("sonnet", "medium")
+
+
+def test_run_starts_cli_with_sdk_flags(fake_agent: str, make_task, tmp_path: Path, monkeypatch) -> None:
+    argv_file = tmp_path / "argv.json"
+    monkeypatch.setattr(isolation, "SDK_PROTOCOL_VARS", ())
+    task = make_task().model_copy(update={"effort": "medium"})
+    env = {"FAKE_AGENT_ARGV_FILE": str(argv_file)}
+    monkeypatch.setattr(ClaudeCodeAdapter, "environment", lambda self, home: {**os.environ, **env, "HOME": home})
+
+    ClaudeCodeAdapter(binary=fake_agent).run(task)
+
+    argv = json.loads(argv_file.read_text())
+    assert argv[argv.index("--effort") + 1] == "medium"
     assert "--no-session-persistence" in argv
-    assert "--model" not in argv
+    assert argv[argv.index("--permission-mode") + 1] == "dontAsk"
 
 
-def test_claude_code_passes_model(make_task) -> None:
-    task = make_task().model_copy(update={"model": "sonnet"})
+def test_missing_sdk_is_config_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "claude_agent_sdk", None)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-FAKE0000")
 
-    argv = ClaudeCodeAdapter(binary="/opt/claude").command(task)
-
-    assert argv[0] == "/opt/claude"
-    assert _arg(argv, "--model") == "sonnet"
+    with pytest.raises(ConfigError, match=r"reviewloop-ai\[claude\]"):
+        ClaudeCodeAdapter().check_auth()
 
 
 @pytest.mark.parametrize("step", ["../x", "review*", "", "Review"])
-def test_claude_code_rejects_unsafe_step_name(make_task, step: str) -> None:
+def test_claude_code_rejects_unsafe_step_name(make_task, step: str, tmp_path: Path) -> None:
     task = make_task().model_copy(update={"step": step})
 
     with pytest.raises(AgentStepError, match="step name"):
-        ClaudeCodeAdapter().command(task)
+        ClaudeCodeAdapter().options(task, tmp_path / "l")
 
 
 def test_check_auth_without_credentials_fails_clearly(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -116,7 +132,7 @@ def test_run_returns_validated_output_and_transcript(fake_agent: str, make_task)
     result = ClaudeCodeAdapter(binary=fake_agent).run(task)
 
     assert result.output.model_dump() == dict(message="done", count=3)
-    assert '"type": "result"' in (task.workdir / ".reviewloop" / "logs" / "review-1.jsonl").read_text()
+    assert '"type": "ResultMessage"' in (task.workdir / ".reviewloop" / "logs" / "review-1.jsonl").read_text()
 
 
 def test_run_scrubs_env_and_uses_fresh_home(
@@ -124,6 +140,8 @@ def test_run_scrubs_env_and_uses_fresh_home(
 ) -> None:
     monkeypatch.setenv("GITHUB_TOKEN", "ghp_FAKE0000")
     monkeypatch.setenv("REVIEWLOOP_GITLAB_TOKEN", "glpat-FAKE0000")
+    monkeypatch.setenv("GITLAB_TOKEN", "glpat-FAKE0001")
+    monkeypatch.setenv("JIRA_API_TOKEN", "jira-FAKE0000")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-FAKE0000")
     skills = tmp_path / "skills"
     (skills / "code-review").mkdir(parents=True)
@@ -137,6 +155,8 @@ def test_run_scrubs_env_and_uses_fresh_home(
     assert isinstance(dump, EnvDump)
     assert "GITHUB_TOKEN" not in dump.env
     assert "REVIEWLOOP_GITLAB_TOKEN" not in dump.env
+    assert "GITLAB_TOKEN" not in dump.env
+    assert "JIRA_API_TOKEN" not in dump.env
     assert "ANTHROPIC_API_KEY" in dump.env
     assert dump.home != str(Path.home())
     assert not Path(dump.home).exists()
@@ -176,12 +196,26 @@ def test_run_timeout_fails_step(fake_agent: str, make_task) -> None:
 
 
 def test_run_nonzero_exit_fails_step(fake_agent: str, make_task) -> None:
-    with pytest.raises(AgentStepError, match=r"review.*exit code 1.*fake agent failure"):
+    with pytest.raises(AgentStepError, match=r"review.*agent failed"):
         ClaudeCodeAdapter(binary=fake_agent).run(make_task(mode="exit1"))
 
 
+def test_api_error_result_fails_once_with_its_cause(fake_agent: str, make_task, tmp_path: Path) -> None:
+    from reviewloop.agents.runner import run_with_repair
+
+    count = tmp_path / "runs.txt"
+    task = make_task(mode="api_error", count_file=str(count))
+
+    with pytest.raises(AgentStepError, match=r"step 'review': agent failed: .*401.*Invalid API key") as caught:
+        run_with_repair(ClaudeCodeAdapter(binary=fake_agent), task)
+
+    # An API error is not an output problem: no repair turns.
+    assert count.read_text().count("run") == 1
+    assert "s3cret" not in str(caught.value)
+
+
 def test_run_missing_binary_fails_step(make_task, tmp_path: Path) -> None:
-    with pytest.raises(AgentStepError, match="not found"):
+    with pytest.raises(AgentStepError, match=r"review.*agent failed"):
         ClaudeCodeAdapter(binary=str(tmp_path / "no-such-cli")).run(make_task())
 
 
@@ -210,7 +244,7 @@ def test_cloud_credentials_pass_only_for_selected_provider(monkeypatch: pytest.M
     assert "AWS_ACCESS_KEY_ID" not in vertex
 
 
-def test_run_sends_prompt_on_stdin(fake_agent: str, make_task) -> None:
+def test_run_sends_prompt_as_user_message(fake_agent: str, make_task) -> None:
     task = make_task(mode="prompt").model_copy(update={"output_schema": PromptDump})
 
     dump = ClaudeCodeAdapter(binary=fake_agent).run(task).output
@@ -229,7 +263,8 @@ def _alive(pid: int) -> bool:
 def _grandchild(transcript: Path) -> int:
     for line in transcript.read_text().splitlines():
         if "grandchild" in line:
-            return int(json.loads(line)["grandchild"])
+            message = json.loads(line)
+            return int(message.get("grandchild") or message["data"]["grandchild"])
     raise AssertionError("no grandchild pid in transcript")
 
 
@@ -261,7 +296,7 @@ def test_run_unstartable_binary_fails_step(make_task, tmp_path: Path) -> None:
     binary.write_text("#!/bin/sh\n")
     binary.chmod(0o644)
 
-    with pytest.raises(AgentStepError, match="could not start"):
+    with pytest.raises(AgentStepError, match=r"review.*agent failed"):
         ClaudeCodeAdapter(binary=str(binary)).run(make_task())
 
 
@@ -321,8 +356,8 @@ def test_run_keeps_git_guard_first_on_path_in_every_shell(fake_agent: str, make_
     "rule",
     ["Bash(*/git *)", "Bash(*/git)", "Bash(env *)", "Bash(command *)", "Bash(exec *)", "Bash(*git-*)"],
 )
-def test_claude_code_denies_git_guard_bypass(make_task, rule: str) -> None:
+def test_claude_code_denies_git_guard_bypass(make_task, rule: str, tmp_path: Path) -> None:
     # Calling git by path, through a launcher, or as a git-<sub> binary would skip the git guard on PATH.
-    disallowed = _arg(ClaudeCodeAdapter().command(make_task()), "--disallowedTools").split(",")
+    disallowed = ClaudeCodeAdapter().options(make_task(), tmp_path / "l").disallowed_tools
 
     assert rule in disallowed

@@ -10,7 +10,7 @@ configured, your tracker.
 | --- | --- | --- |
 | VCS token (`GITHUB_TOKEN`, `REVIEWLOOP_GITLAB_TOKEN`, ...) | reviewloop | the agent |
 | Tracker token (`REVIEWLOOP_JIRA_TOKEN`) | reviewloop | the agent |
-| Model credential (`ANTHROPIC_API_KEY`, ...) | the agent CLI process | commands the agent runs, comments, logs |
+| Model credential (`ANTHROPIC_API_KEY`, ...) | the agent process (Codex and Cursor: over the SDK's RPC, not its environment) | commands the agent runs, comments, logs |
 
 The agent cannot post to the pull request. It writes one JSON file; reviewloop validates it, anchors each finding
 and posts it.
@@ -63,8 +63,9 @@ job. reviewloop cannot remove them, because the job may need them. An agent whos
 
 `ghcr.io/tpham1467/reviewloop` is built from the repository's `Dockerfile`:
 
-- base images pinned by digest; gitleaks and opengrep pinned by version and sha256; Node and the agent CLIs pinned by
-  exact version;
+- base images pinned by digest; gitleaks and opengrep pinned by version and sha256; the agent SDKs (which bundle the
+  Claude Code CLI, the Codex runtime and the Cursor bridge) pinned through `uv.lock`. Their licences are in
+  `THIRD_PARTY_NOTICES.md`, also in the image under `/usr/share/doc/reviewloop/`;
 - no opengrep rules: opengrep runs only with rules you provide (a mounted directory in `REVIEWLOOP_OPENGREP_RULES`, or
   `/opt/opengrep-rules` in a derived image), with the version check off, so the scanners make no network call. Out
   of the box only gitleaks scans. reviewloop never runs `--config auto`, which would download rules on every run.

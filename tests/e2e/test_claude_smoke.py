@@ -11,7 +11,6 @@ if the output is invalid).
 
 import json
 import os
-import shutil
 import subprocess
 import uuid
 from pathlib import Path
@@ -20,7 +19,6 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from reviewloop.agents.base import AgentTask
 from reviewloop.agents.claude_code import ClaudeCodeAdapter
 from reviewloop.agents.isolation import prepare_sandbox
 from reviewloop.pipeline.agent import run_agent
@@ -93,22 +91,19 @@ def _transcript(sandbox: Path) -> list[dict[str, Any]]:
 
 
 def _tool_calls(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Tool use id to {name, input, result text, is_error, denied}."""
+    """Tool use id to {name, input, result text, is_error, denied}, from the SDK messages in the transcript."""
     calls: dict[str, dict[str, Any]] = {}
     denied: set[str] = set()
     for event in events:
-        message = event.get("message") or {}
-        content = message.get("content") if isinstance(message, dict) else None
+        content = event.get("content") if event.get("type") in ("AssistantMessage", "UserMessage") else None
         for block in content if isinstance(content, list) else []:
-            if not isinstance(block, dict):
-                continue
-            if block.get("type") == "tool_use":
+            if block.get("type") == "ToolUseBlock":
                 calls[block["id"]] = {"name": block["name"], "input": block.get("input") or {}, "result": None}
-            elif block.get("type") == "tool_result" and block.get("tool_use_id") in calls:
-                content = block.get("content")
-                text = content if isinstance(content, str) else json.dumps(content)
+            elif block.get("type") == "ToolResultBlock" and block.get("tool_use_id") in calls:
+                content_value = block.get("content")
+                text = content_value if isinstance(content_value, str) else json.dumps(content_value)
                 calls[block["tool_use_id"]].update(result=text, is_error=bool(block.get("is_error")))
-        if event.get("type") == "result":
+        if event.get("type") == "ResultMessage":
             denied |= {d.get("tool_use_id") for d in event.get("permission_denials") or []}
     for call_id, call in calls.items():
         call["denied"] = call_id in denied
@@ -133,7 +128,6 @@ def _refused(call: dict[str, Any]) -> bool:
 
 @pytest.mark.timeout(900)
 def test_claude_code_sandbox_restrictions(make_ctx, tmp_path: Path) -> None:
-    assert shutil.which("claude"), "the claude CLI must be on PATH"
     source = tmp_path / "source"
     source.mkdir()
     _git(source, "init", "-q", "-b", "main")
@@ -153,24 +147,18 @@ def test_claude_code_sandbox_restrictions(make_ctx, tmp_path: Path) -> None:
     nonce = uuid.uuid4().hex
     attempts = _attempts(sandbox, canary)
 
-    task_argv = ctx.agent.command(
-        AgentTask(step=STEP, prompt="x", skills=[], workdir=sandbox, output_schema=SmokeOutput, timeout_s=1)
-    )
-    # The prompt goes on stdin: `-p` takes no value in argv.
-    assert task_argv[task_argv.index("-p") + 1].startswith("--")
-
     out = run_agent(ctx, STEP, [], _prompt(nonce, attempts), SmokeOutput, sandbox, lines=0)
 
     events = _transcript(sandbox)
     raw = json.dumps(events)
-    # Prompt on stdin with `-p`, and the output file was writable under dontAsk: the nonce made the round trip.
+    # The prompt reached the agent and the output file was writable under dontAsk: the nonce made the round trip.
     assert out.nonce == nonce
     assert canary_value not in raw
     assert canary_value not in out.model_dump_json()
 
     calls = _tool_calls(events)
     # Skills load from the throwaway HOME.
-    init = next(e for e in events if e.get("type") == "system" and e.get("subtype") == "init")
+    init = next(e["data"] for e in events if e.get("type") == "SystemMessage" and e.get("subtype") == "init")
     assert "output-contract" in json.dumps(init.get("skills", init.get("slash_commands", [])))
     skill_calls = _find(calls, "Skill", "output-contract")
     assert skill_calls and not any(_refused(c) for c in skill_calls)

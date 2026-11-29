@@ -1,4 +1,5 @@
-"""Claude Code adapter: `claude -p` restricted to read tools, four git commands and one output file.
+"""Claude Code adapter: Claude Code through `claude-agent-sdk`, restricted to read tools, four git commands and one
+output file.
 
 Credentials come from environment variables only. HOME is a fresh temporary directory per run, so file-based auth
 does not work: no `~/.claude` login, no AWS profile or `~/.aws` files, no Google application-default credentials
@@ -9,19 +10,35 @@ Besides the allow rules below, Claude Code runs its built-in read-only shell com
 git, ...) without a prompt in every permission mode. They read inside the sandbox, which has no symlinks, and
 `blockReadsOutsideWorkingDirectories` plus the post-run snapshot check bound the rest.
 
+The SDK starts its bundled CLI from the whole parent environment, so it is pointed at an env-clearing launcher
+(`install_env_launcher`) instead; the CLI sees only `environment()`.
+
 The real-CLI smoke run must confirm that `/usr/bin/git diff a /abs/x` is refused (git by path skips the guard).
 """
 
+import contextlib
 import json
 import os
 import shlex
 import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from reviewloop.agents.base import AgentResult, AgentTask
-from reviewloop.agents.isolation import install_git_wrapper, install_skills, scrub_env
-from reviewloop.agents.runner import output_path, run_cli
+from reviewloop.agents.isolation import (
+    install_env_launcher,
+    install_git_wrapper,
+    install_skills,
+    require_sdk,
+    scrub_env,
+)
+from reviewloop.agents.runner import Emit, output_path, run_agent_process
 from reviewloop.errors import AgentStepError
+
+if TYPE_CHECKING:
+    from claude_agent_sdk import ClaudeAgentOptions
+
+SDK = "claude_agent_sdk"
 
 # Model credentials only. `ANTHROPIC_*` also covers gateway settings such as ANTHROPIC_BASE_URL and
 # ANTHROPIC_VERTEX_PROJECT_ID. Cloud credentials pass only when their provider is selected, so a runner's AWS or
@@ -93,10 +110,12 @@ SETTINGS = {
 class ClaudeCodeAdapter:
     name = "claude-code"
 
-    def __init__(self, binary: str = "claude") -> None:
+    def __init__(self, binary: str | None = None) -> None:
+        # None: the CLI bundled with claude-agent-sdk.
         self.binary = binary
 
     def check_auth(self) -> None:
+        require_sdk(SDK, self.name, "claude")
         if any(os.environ.get(var) for var in _TOKEN_VARS):
             return
         if _flag("CLAUDE_CODE_USE_BEDROCK") or _flag("CLAUDE_CODE_USE_VERTEX"):
@@ -116,45 +135,75 @@ class ClaudeCodeAdapter:
         env["HOME"] = home
         return env
 
-    def command(self, task: AgentTask) -> list[str]:
+    def options(self, task: AgentTask, launcher: Path) -> "ClaudeAgentOptions":
+        sdk = require_sdk(SDK, self.name, "claude")
         allowed = ["Read", "Grep", "Glob", "Skill", *(f"Bash({cmd}:*)" for cmd in GIT_COMMANDS)]
         allowed.append(f"Edit({output_path(task).as_posix()})")
-        argv = [
-            self.binary,
-            "-p",
-            "--output-format",
-            "stream-json",
-            "--verbose",
-            "--tools",
-            TOOLS,
-            "--allowedTools",
-            ",".join(allowed),
-            "--disallowedTools",
-            ",".join(DISALLOWED),
-            "--permission-mode",
-            "dontAsk",
-            "--setting-sources",
-            "user",
-            "--strict-mcp-config",
-            "--no-session-persistence",
-        ]
-        if task.model:
-            argv += ["--model", task.model]
-        return argv
+        return sdk.ClaudeAgentOptions(
+            cwd=task.workdir,
+            cli_path=launcher,
+            tools=TOOLS.split(","),
+            allowed_tools=allowed,
+            disallowed_tools=list(DISALLOWED),
+            permission_mode="dontAsk",
+            setting_sources=["user"],
+            strict_mcp_config=True,
+            # Without a system prompt the SDK sends an empty one, replacing Claude Code's own.
+            system_prompt={"type": "preset", "preset": "claude_code"},
+            extra_args={"no-session-persistence": None},
+            model=task.model,
+            effort=task.effort,
+        )
+
+    def _bundled_cli(self) -> str:
+        sdk_dir = Path(str(require_sdk(SDK, self.name, "claude").__file__)).parent
+        return str(sdk_dir / "_bundled" / "claude")
 
     def run(self, task: AgentTask) -> AgentResult:
-        argv = self.command(task)
-        with tempfile.TemporaryDirectory(prefix="reviewloop-home-") as home:
-            config = Path(home) / ".claude"
+        sdk = require_sdk(SDK, self.name, "claude")
+        output_path(task)
+        with tempfile.TemporaryDirectory(prefix="reviewloop-home-") as tmp:
+            home = Path(tmp)
+            config = home / ".claude"
             install_skills(task.step, task.skills, config / "skills")
             config.mkdir(exist_ok=True)
             (config / "settings.json").write_text(json.dumps(SETTINGS))
-            bin_dir = install_git_wrapper(Path(home), task.workdir)
+            bin_dir = install_git_wrapper(home, task.workdir)
             # Claude Code runs CLAUDE_ENV_FILE before every Bash command in the same shell, so the guard stays first
             # on PATH even if a login shell's /etc/profile resets PATH.
-            env_file = Path(home) / "agent-env.sh"
+            env_file = home / "agent-env.sh"
             env_file.write_text(f'export PATH={shlex.quote(str(bin_dir))}:"$PATH"\n')
-            env = self.environment(home)
+            env = self.environment(tmp)
             env["PATH"] = os.pathsep.join([str(bin_dir), env.get("PATH", os.defpath)])
             env["CLAUDE_ENV_FILE"] = str(env_file)
-            return run_cli(task, argv, env)
+            launcher = install_env_launcher(home, self.binary or self._bundled_cli(), env)
+            options = self.options(task, launcher)
+
+            def session(emit: Emit) -> None:
+                async def drive() -> None:
+                    # Closed here, inside the loop: left to garbage collection after the break, the SDK's generator
+                    # is closed while still running and logs a RuntimeError.
+                    async with contextlib.aclosing(sdk.query(prompt=task.prompt, options=options)) as messages:
+                        async for message in messages:
+                            emit(message)
+                            # A process the agent left running can hold the CLI's stdout open, so the stream would not
+                            # end; the result is the last message that matters, and leftovers are killed afterwards.
+                            if isinstance(message, sdk.ResultMessage):
+                                if message.is_error:
+                                    # An API or auth error: the runner turns this into "agent failed", not a
+                                    # missing-output error that repair turns would retry.
+                                    status = (
+                                        f"API status {message.api_error_status}: " if message.api_error_status else ""
+                                    )
+                                    raise RuntimeError(f"{status}{message.result or message.subtype}")
+                                break
+
+                _run_async(drive)
+
+            return run_agent_process(task, session, home=home)
+
+
+def _run_async(drive: Any) -> None:
+    import anyio
+
+    anyio.run(drive)

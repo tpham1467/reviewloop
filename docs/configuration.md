@@ -41,8 +41,9 @@ tool_reports:
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `version` | `1` | Config schema version |
-| `agent` | `claude-code` | Agent CLI. `codex` and `cursor` also need `REVIEWLOOP_EXPERIMENTAL_AGENTS=1` |
-| `model` | none | Model passed to the CLI; none uses the CLI default |
+| `agent` | `claude-code` | Agent. `codex` and `cursor` also need `REVIEWLOOP_EXPERIMENTAL_AGENTS=1` |
+| `model` | none | Model passed to the agent; none uses the agent's default (`auto` for Cursor) |
+| `effort` | none | Reasoning effort, `low`, `medium` or `high`, passed to the agent; none uses the agent's default. Env `REVIEWLOOP_EFFORT` |
 | `language` | `en` | Language of review comments, for example `de` or `ja` |
 | `paths.exclude` | `[]` | Globs of files never sent to the agent, on top of the built-in list |
 | `rules` | `[]` | Repository rule files, each added when a changed file matches its `path` glob |

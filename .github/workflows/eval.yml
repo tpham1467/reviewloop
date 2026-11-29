@@ -43,11 +43,9 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         if: steps.credential.outputs.run == 'true'
-      - run: uv sync --frozen
+      # The claude extra brings claude-agent-sdk and the Claude Code CLI it bundles.
+      - run: uv sync --frozen --extra claude
         if: steps.credential.outputs.run == 'true'
-      - name: Install the agent CLI
-        if: steps.credential.outputs.run == 'true'
-        run: npm install --global @anthropic-ai/claude-code@2.1.332
       - name: Run the eval
         if: steps.credential.outputs.run == 'true'
         env:
