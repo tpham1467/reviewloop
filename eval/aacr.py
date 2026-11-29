@@ -1,7 +1,7 @@
 """AACR-Bench subset (Apache-2.0, https://github.com/alibaba/aacr-bench), downloaded at run time, never committed.
 
 The dataset holds real GitHub PRs with human-verified review comments. Each PR becomes one eval case: the repository
-is cloned and checked out at the PR's source commit, and each comment is an expected finding.
+is cloned and checked out at the PR head (AACR's `target_commit`), and each comment is an expected finding.
 """
 
 import json
@@ -60,8 +60,9 @@ def parse(raw: list[dict[str, object]], limit: int, max_changed_lines: int) -> l
             AacrCase(
                 name=f"aacr-{owner}-{repo}-{number}",
                 repo_url=f"https://github.com/{owner}/{repo}.git",
-                base_commit=str(pr["target_commit"]),
-                head_commit=str(pr["source_commit"]),
+                # AACR's source_commit is the target branch the PR was opened against; target_commit is the PR head.
+                base_commit=str(pr["source_commit"]),
+                head_commit=str(pr["target_commit"]),
                 expected=expected,
             )
         )

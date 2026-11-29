@@ -105,7 +105,7 @@ def test_aacr_parse_maps_categories_and_filters() -> None:
     assert [c.name for c in cases] == ["aacr-acme-widgets-5"]
     c = cases[0]
     assert c.repo_url == "https://github.com/acme/widgets.git"
-    assert (c.base_commit, c.head_commit) == ("a" * 40, "b" * 40)
+    assert (c.base_commit, c.head_commit) == ("b" * 40, "a" * 40)
     assert c.expected == [
         Expected(path="a.py", line=10, category="correctness"),
         Expected(path="b.py", line=20, category="security"),
@@ -169,6 +169,30 @@ def test_build_aacr_checks_out_the_pr_head(tmp_path: Path) -> None:
     assert (b, h) == (base, head)
     assert (repo / "a.txt").read_text() == "2\n"
     assert eval_run.git(repo, "rev-parse", "main") == base
+
+
+def test_build_aacr_finds_merge_base_when_base_moved_on(tmp_path: Path) -> None:
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    eval_run.git(origin, "init", "-q", "-b", "main")
+    (origin / "a.txt").write_text("1\n")
+    eval_run.git(origin, "add", ".")
+    eval_run.git(origin, "commit", "-q", "-m", "fork point")
+    eval_run.git(origin, "checkout", "-q", "-b", "pr")
+    (origin / "a.txt").write_text("2\n")
+    eval_run.git(origin, "commit", "-qam", "pr head")
+    head = eval_run.git(origin, "rev-parse", "HEAD")
+    eval_run.git(origin, "checkout", "-q", "main")
+    for i in range(3):
+        (origin / "b.txt").write_text(f"{i}\n")
+        eval_run.git(origin, "add", ".")
+        eval_run.git(origin, "commit", "-q", "-m", f"base {i}")
+    base = eval_run.git(origin, "rev-parse", "HEAD")
+    eval_run.git(origin, "config", "uploadpack.allowAnySHA1InWant", "true")
+    root = tmp_path / "work"
+    root.mkdir()
+    repo, _, _ = eval_run.build_aacr(aacr.AacrCase("n", origin.as_uri(), base, head, []), root)
+    assert eval_run.git(repo, "diff", "--name-only", "main...feature") == "a.txt"
 
 
 def _hit(e: Expected) -> Finding:
