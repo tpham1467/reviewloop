@@ -9,6 +9,8 @@ The three adapters now drive their agents through the official Python SDKs (`cla
 these changes. The sections after this one describe the CLI-era adapters and are kept as the record of why Codex and
 Cursor are experimental.
 
+- reviewloop marks itself non-dumpable (`prctl(PR_SET_DUMPABLE, 0)`, Linux) before an agent runs, so an agent's read
+  tools cannot open `/proc/<reviewloop pid>/environ`, which lists the tokens reviewloop was started with.
 - Every SDK starts its child process from the whole parent environment. Each adapter points the SDK at an env-clearing
   launcher in the throwaway HOME (`install_env_launcher`), so the child sees only the adapter's scrubbed environment
   plus the SDKs' own non-secret protocol variables. Credentials are in a 0600 env file the launcher sources, never in
@@ -20,7 +22,8 @@ Cursor are experimental.
   sandbox and `ephemeral`. `OPENAI_API_KEY` goes over the RPC (`account/login/start`) with
   `cli_auth_credentials_store="ephemeral"`: the app server does not read `CODEX_API_KEY`, and the key is in neither the
   environment nor a file. `--ignore-user-config` and `--ignore-rules` have no app-server equivalent; the throwaway
-  HOME has no user config or rules to ignore. reviewloop writes the final message to the output file.
+  HOME has no user config or rules to ignore. System-level Codex config (`/etc/codex/`) is still read; the image has none, but a
+  self-hosted runner with one applies it. reviewloop writes the final message to the output file.
 - Cursor now runs without a shell. The SDK takes whole tool names only and ignores the `cli.json` allow and deny
   rules, so it cannot hold a shell to the four git commands. The agent gets `read`, `grep`, `glob` and `ls` only (no
   shell, no edit, no web, no MCP); `CURSOR_API_KEY` goes over the RPC. Cursor therefore reviews without git history,
