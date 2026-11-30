@@ -160,18 +160,24 @@ are real but unplanned issues.
 
 ### AACR-Bench
 
-All 151 pull requests of [AACR-Bench](https://github.com/alibaba/aacr-bench) v2: real GitHub PRs from 42
-repositories with 880 human-verified review comments. Reviewed by Claude Sonnet 5.5 (effort medium) through
-Claude Code, several PRs in parallel; Claude Opus 5.5 judged which findings describe the same problem in the same
-place as a reference comment. Run 2026-11-29 on `main` (a0838e5) plus #37.
+[AACR-Bench](https://github.com/alibaba/aacr-bench) v1: 196 real GitHub pull requests from 50 repositories with 1,506
+human-verified review comments. Scored with the benchmark's own evaluator (`evaluation/` at 5d8478e, default
+file-level semantic matching), with Claude Opus 5.5 as the judge. Reviewed through Claude Code at effort medium,
+several PRs in parallel, on `main` (25d9575), 2026-11-29 and 2026-11-30. Every PR was reviewed; none is missing.
 
-| Reviewer | Judge | PRs | Precision | Recall | F1 |
-| --- | --- | --- | --- | --- | --- |
-| reviewloop, Sonnet 5.5 medium | Opus 5.5 | 142 | 0.45 (135 / 299) | 0.15 (131 / 880) | 0.22 |
+| Reviewer | Model | Precision | Recall | F1 | Findings | Avg time / PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| reviewloop | Claude Sonnet 5.5 | 45.7 | 13.4 | 20.7 | 396 | 200 s |
+| reviewloop | Claude Opus 4.6 | 44.2 | 11.8 | 18.6 | 353 | 641 s |
 
-Nine PRs were left out because GitHub no longer serves their commits; no reviewed PR failed. Recall by AACR category:
-code defect 0.19, security 0.21, performance 0.11, maintainability 0.04. The AACR paper scores with a different
-judge (Qwen3-235B), so its numbers are not directly comparable.
+For reference, the [Open Code Review leaderboard](https://github.com/alibaba/open-code-review) on the same v1 set:
+its best entry, OCR with Claude-4.6-Opus, scores F1 25.1 (precision 33.9, recall 20.0); Claude Code alone with
+Claude-4.6-Opus scores 11.57 (precision 7.23, recall 28.9); the highest precision on the board is 37.8. The
+leaderboard does not name its judge, so the numbers are close but not strictly comparable. reviewloop posts few
+findings: its precision is above every leaderboard entry, its recall below the best ones.
+
+GitHub no longer serves the commits of a few PRs; those were rebuilt from the benchmark's Hugging Face snapshots as
+the same base...head diff.
 
 ## Comparison with other tools
 

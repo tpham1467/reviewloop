@@ -162,6 +162,27 @@ lỗi, không dùng LLM làm giám khảo. Chạy ngày 2026-11-28 trên `main` 
 Ngưỡng tối thiểu để phát hành: recall 0.6, precision 0.5. FP ở đây là mọi finding ngoài lỗi được cài, nên một số là
 vấn đề thật nhưng không nằm trong kịch bản.
 
+### AACR-Bench
+
+[AACR-Bench](https://github.com/alibaba/aacr-bench) v1: 196 pull request thật trên GitHub từ 50 repository, kèm 1.506
+bình luận review đã được người kiểm tra. Chấm bằng chính evaluator của bộ benchmark (`evaluation/` tại 5d8478e, so
+khớp ngữ nghĩa theo file, chế độ mặc định), giám khảo là Claude Opus 5.5. Review qua Claude Code với effort medium,
+nhiều PR song song, trên `main` (25d9575), ngày 2026-11-29 và 2026-11-30. Mọi PR đều được review, không thiếu PR nào.
+
+| Công cụ | Model | Precision | Recall | F1 | Số finding | Thời gian TB / PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| reviewloop | Claude Sonnet 5.5 | 45.7 | 13.4 | 20.7 | 396 | 200 s |
+| reviewloop | Claude Opus 4.6 | 44.2 | 11.8 | 18.6 | 353 | 641 s |
+
+Để tham khảo, [bảng xếp hạng Open Code Review](https://github.com/alibaba/open-code-review) trên cùng bộ v1: mục cao
+nhất, OCR với Claude-4.6-Opus, đạt F1 25.1 (precision 33.9, recall 20.0); Claude Code dùng riêng với Claude-4.6-Opus
+đạt 11.57 (precision 7.23, recall 28.9); precision cao nhất trên bảng là 37.8. Bảng không nêu giám khảo, nên các số
+gần nhau nhưng không so sánh tuyệt đối được. reviewloop đăng ít finding: precision cao hơn mọi mục trên bảng, recall
+thấp hơn các mục dẫn đầu.
+
+GitHub không còn phục vụ commit của một số PR; các PR đó được dựng lại từ snapshot Hugging Face của bộ benchmark, giữ
+nguyên diff base...head.
+
 ## So sánh với các công cụ khác
 
 **Vì sao chọn reviewloop:**
