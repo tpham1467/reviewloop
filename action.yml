@@ -33,7 +33,7 @@ runs:
     - name: Run reviewloop
       shell: bash
       env:
-        PINNED_VERSION: "0.1.0" # x-release-please-version
+        PINNED_VERSION: "0.2.0" # x-release-please-version
         INPUT_AGENT: ${{ inputs.agent }}
         INPUT_MODEL: ${{ inputs.model }}
         INPUT_CONFIG_PATH: ${{ inputs.config-path }}

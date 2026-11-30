@@ -9,7 +9,7 @@ spec:
       default: ""
     image_tag:
       description: Tag of ghcr.io/tpham1467/reviewloop to run. Defaults to the version of this component release.
-      default: "0.1.0" # x-release-please-version
+      default: "0.2.0" # x-release-please-version
     stage:
       description: Pipeline stage of the reviewloop job.
       default: test

@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.2.0](https://github.com/tpham1467/reviewloop/compare/v0.1.0...v0.2.0) (2026-11-30)
+
+
+### Features
+
+* **agents:** run Claude Code, Codex and Cursor through their SDKs ([#36](https://github.com/tpham1467/reviewloop/issues/36)) ([a0838e5](https://github.com/tpham1467/reviewloop/commit/a0838e5b954d185d074564c99339084a53311161))
+* feed CI tool reports (SARIF) into the review as hints ([#32](https://github.com/tpham1467/reviewloop/issues/32)) ([ed45885](https://github.com/tpham1467/reviewloop/commit/ed45885d88adcfd528cbe33ceb364407ad0cff5b))
+
+
+### Bug Fixes
+
+* **agents:** allow the Claude output file by absolute path ([#37](https://github.com/tpham1467/reviewloop/issues/37)) ([25d9575](https://github.com/tpham1467/reviewloop/commit/25d9575633c0ae6a1737b6f67a0e559fc0e57ac9))
+* **eval:** review the AACR PR diff, not the reverse range ([#33](https://github.com/tpham1467/reviewloop/issues/33)) ([d6f8374](https://github.com/tpham1467/reviewloop/commit/d6f83748b80af09d05c16503efa445e3a7cdbf00))
+
+
+### Documentation
+
+* add large-PR, tool-report and quality-gate points to the comparison ([#35](https://github.com/tpham1467/reviewloop/issues/35)) ([7b4a322](https://github.com/tpham1467/reviewloop/commit/7b4a322efb20c4ab4359270c7ef7e79a950c7144))
+* publish AACR-Bench v2 results in the README ([#38](https://github.com/tpham1467/reviewloop/issues/38)) ([026cb83](https://github.com/tpham1467/reviewloop/commit/026cb837d5d69ef07ca8e29e498c43293127ef4c))
+* replace the pre-release status now that 0.1.0 is published ([#39](https://github.com/tpham1467/reviewloop/issues/39)) ([3c6ce65](https://github.com/tpham1467/reviewloop/commit/3c6ce6550a3d58216a798aafc05702ca6893ed9a))
+* report official AACR-Bench v1 results in the README ([#40](https://github.com/tpham1467/reviewloop/issues/40)) ([9f5f25b](https://github.com/tpham1467/reviewloop/commit/9f5f25b1c434316e00114cf08819d80b6ef5c6d1))
+* shorten the README evaluation section ([#41](https://github.com/tpham1467/reviewloop/issues/41)) ([0b25e1c](https://github.com/tpham1467/reviewloop/commit/0b25e1cefa5f54c5c5b39240b76b4aec2b5a8a21))
+
 ## 0.1.0 (2026-11-28)
 
 
