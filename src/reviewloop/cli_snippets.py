@@ -98,7 +98,7 @@ BITBUCKET_CLOUD = r"""# Bitbucket Cloud: review every pull request, plus a manua
 # Set REVIEWLOOP_BITBUCKET_TOKEN (access token) and your agent credential as
 # secured repository variables.
 # Exact version, bumped on each release; review a new version before you update it.
-image: ghcr.io/tpham1467/reviewloop:0.1.0 # x-release-please-version
+image: ghcr.io/tpham1467/reviewloop:0.2.0 # x-release-please-version
 
 pipelines:
   pull-requests:
@@ -171,7 +171,7 @@ pipeline {
       agent {
         docker {
           // Exact version, bumped on each release; review a new version before you update it.
-          image 'ghcr.io/tpham1467/reviewloop:0.1.0' // x-release-please-version
+          image 'ghcr.io/tpham1467/reviewloop:0.2.0' // x-release-please-version
           args '--entrypoint='
           reuseNode true
         }
