@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -601,18 +601,18 @@ wheels = [
 
 [[package]]
 name = "cursor-sdk"
-version = "1.5.2"
+version = "1.5.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d6/01/6687cce1aaca618cba15bf92c70432c7242f679afb213574cd7e19c336ff/cursor_sdk-1.5.2.tar.gz", hash = "sha256:5c13ca0cf0bb8c5fca7467f714757096e280a8689add8728ddc78093f15d4544", size = 1300, upload-time = "2026-11-26T02:16:31.679Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/71/0d/c57693324fcf7a8ae578a5008157036130feccadea330e6dd8d580cb2f30/cursor_sdk-1.5.5.tar.gz", hash = "sha256:a95a32e6d7a8e85a26a0b6e6557bc9ef263a282c5d8c187e2eee1d4afc144d71", size = 1299, upload-time = "2026-12-05T00:50:23.765Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/36/24/c5507090d70037b8d2e24a6e401fd55da256e18e044d5d9085a70b1b628e/cursor_sdk-1.5.2-py3-none-macosx_11_0_arm64.whl", hash = "sha256:5c238b269068e8abb395756906d83cf43c65d405b90ce0c4172c319e57ac6fd2", size = 52055936, upload-time = "2026-11-26T02:16:12.564Z" },
-    { url = "https://files.pythonhosted.org/packages/df/1d/788cf4b4f06613346523c02d37bab4fb6c411b59b47d2ec1aca9a1a8c985/cursor_sdk-1.5.2-py3-none-macosx_11_0_x86_64.whl", hash = "sha256:a72b3b278c7ab354f2a037ece523959a0b2c525ea2144595ad5a9c47f214e5a5", size = 53707002, upload-time = "2026-11-26T02:16:16.731Z" },
-    { url = "https://files.pythonhosted.org/packages/d8/1e/e75d4241fbeae6be40b2597a2644c87781c01033362f176ba3d0d07d3635/cursor_sdk-1.5.2-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:b5959bedbfe78ca5191399bb70b684f6c3039bb4cd51c214eb1a79a96818275b", size = 58953456, upload-time = "2026-11-26T02:16:20.705Z" },
-    { url = "https://files.pythonhosted.org/packages/fd/a6/83defeeee89f3e0f7876808c19faf4d6ef280c072c2fb5c9965ff4957690/cursor_sdk-1.5.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:ceea352689edbc26e201acaf69a3131c9e0853add4f5bb4b8097e9fbdbd11e89", size = 59725799, upload-time = "2026-11-26T02:16:24.696Z" },
-    { url = "https://files.pythonhosted.org/packages/35/f5/c4ccd45ffa9f450b199629c650c6068a00492c008aafab7247919cc8c02f/cursor_sdk-1.5.2-py3-none-win_amd64.whl", hash = "sha256:cac9d2b5a80f45efbd8db40ef38ed9e49c5e97298b716d821c446ed1b2474b67", size = 47991089, upload-time = "2026-11-26T02:16:28.51Z" },
+    { url = "https://files.pythonhosted.org/packages/79/24/c2f22161b24e2e17e5adb6ae133f1a70b2d62f77966da921250f139658a4/cursor_sdk-1.5.5-py3-none-macosx_11_0_arm64.whl", hash = "sha256:e769d64ba8b054d675136e1adf3d87d0313369b0b8b85a0156f4a3fbfe2bbaac", size = 52226616, upload-time = "2026-12-05T00:50:02.363Z" },
+    { url = "https://files.pythonhosted.org/packages/1b/ae/5ca3ec4e56d348d175cab6f52ac33b12afc104b01432a3a858ab8cfe63cd/cursor_sdk-1.5.5-py3-none-macosx_11_0_x86_64.whl", hash = "sha256:d36e4f91835e850ac76849a8c128ac45fbd207f4f5cc248801666907135334a0", size = 53878509, upload-time = "2026-12-05T00:50:06.805Z" },
+    { url = "https://files.pythonhosted.org/packages/3f/d9/463a50edf0bca9a83a0c3e5f76c08b466a077c86cf11040cea75ddea4340/cursor_sdk-1.5.5-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:b1589192a9cb72a1e46910aca4f937a22dc5e1e056447e337345f499fdc79bef", size = 59156861, upload-time = "2026-12-05T00:50:11.537Z" },
+    { url = "https://files.pythonhosted.org/packages/4e/ef/060ac55d3c9f5bfa78c8ae0aae067ec1b355719b597325101457ebf3fd97/cursor_sdk-1.5.5-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:a905b238d191eb9e3df547f7348bc306e6a2cd86eacce7c10209f699cb1e4b7b", size = 59929870, upload-time = "2026-12-05T00:50:16.154Z" },
+    { url = "https://files.pythonhosted.org/packages/fe/f8/377a0dd507be61daf58bd9a16ad75945b09f91d724918341d0a97ed002af/cursor_sdk-1.5.5-py3-none-win_amd64.whl", hash = "sha256:aeede2f340de57e4053c12ad1f2baf1f8b0ed117166655c87da54625320acf3e", size = 48169744, upload-time = "2026-12-05T00:50:20.701Z" },
 ]
 
 [[package]]
@@ -624,7 +624,7 @@ resolution-markers = [
     "python_full_version < '3.11.5'",
 ]
 dependencies = [
-    { name = "wrapt", marker = "python_full_version < '3.12'" },
+    { name = "wrapt" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/49/85/12f0a49a7c4ffb70572b6c2ef13c90c88fd190debda93b23f026b25f9634/deprecated-1.3.1.tar.gz", hash = "sha256:b1b50e0ff0c1fddaa5708a2c6b0a6588bb09b892825ab2b214ac9ea9d92a5223", size = 2932523, upload-time = "2025-10-30T08:19:02.757Z" }
 wheels = [
@@ -640,7 +640,7 @@ resolution-markers = [
     "python_full_version >= '3.12' and python_full_version < '3.14'",
 ]
 dependencies = [
-    { name = "wrapt", marker = "python_full_version >= '3.12'" },
+    { name = "wrapt" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/61/46/f6958cdfa8a801fc845e981a8a958dba2e74a386b026a8fd5cae58423f1f/deprecated-3.0.1.tar.gz", hash = "sha256:2f5a9fecc9961e26462846cf1e57f73a612b1d0b79c27dceeed8de647beadcee", size = 1074378, upload-time = "2026-10-30T11:15:39.954Z" }
 wheels = [
@@ -1430,8 +1430,8 @@ resolution-markers = [
     "python_full_version < '3.11.5'",
 ]
 dependencies = [
-    { name = "markdown", marker = "python_full_version < '3.11.5'" },
-    { name = "pyyaml", marker = "python_full_version < '3.11.5'" },
+    { name = "markdown" },
+    { name = "pyyaml" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/f3/fe/ac50ee24a80a1b344e643f6fb626063cc7041b978cd1dd9a7f9963ae1cd1/pymdown_extensions-12.3.tar.gz", hash = "sha256:a7f2a4e0bc60c6e6babfa7922cfb3b01cd640eb00fb208f3c582e12bae00ea67", size = 870532, upload-time = "2026-10-14T22:40:43.252Z" }
 wheels = [
@@ -1448,8 +1448,8 @@ resolution-markers = [
     "python_full_version >= '3.11.5' and python_full_version < '3.12'",
 ]
 dependencies = [
-    { name = "markdown", marker = "python_full_version >= '3.11.5'" },
-    { name = "pyyaml", marker = "python_full_version >= '3.11.5'" },
+    { name = "markdown" },
+    { name = "pyyaml" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/fc/68/6da10ec6620ea74b621437f2d20df2e96f1c44dc3976c7136de4ebd0cc68/pymdown_extensions-13.1.2.tar.gz", hash = "sha256:724701395585d027fb18a6ad3377636570bac4f2917ed809f06cbc811d7e60bb", size = 902399, upload-time = "2026-11-20T18:44:39.775Z" }
 wheels = [
@@ -1800,7 +1800,7 @@ dev = [
 requires-dist = [
     { name = "atlassian-python-api", specifier = ">=3.41" },
     { name = "claude-agent-sdk", marker = "extra == 'claude'", specifier = "==0.2.189" },
-    { name = "cursor-sdk", marker = "extra == 'cursor'", specifier = "==1.5.2" },
+    { name = "cursor-sdk", marker = "extra == 'cursor'", specifier = "==1.5.5" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "openai-codex", marker = "extra == 'codex'", specifier = "==0.172.0" },
     { name = "pydantic", specifier = ">=2.7" },
