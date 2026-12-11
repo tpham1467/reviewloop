@@ -34,7 +34,7 @@ dependencies = [
 [project.optional-dependencies]
 claude = ["claude-agent-sdk==0.2.189"]
 codex = ["openai-codex==0.172.0"]
-cursor = ["cursor-sdk==1.5.2"]
+cursor = ["cursor-sdk==1.5.5"]
 all = ["reviewloop-ai[claude,codex,cursor]"]
 
 [project.scripts]
